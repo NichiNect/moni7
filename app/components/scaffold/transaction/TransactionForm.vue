@@ -7,6 +7,7 @@ import TransactionDatePicker from '~/components/scaffold/transaction/Transaction
 import { formatCurrency, parseCurrencyInput } from '@/helpers/currency.helper'
 import BaseIconSelect from '~/components/base/input/BaseIconSelect.vue'
 import type { IconSelectOption } from '~/components/base/input/BaseIconSelect.vue'
+import CategorySelectBottomSheet from '~/components/scaffold/category/CategorySelectBottomSheet.vue'
 
 // Map categories to IconSelectOptions
 const categoryOptions = computed<IconSelectOption[]>(() => {
@@ -46,17 +47,21 @@ const props = withDefaults(defineProps<{
   submitText?: string
   loading?: boolean
   fixedType?: CategoryType
+  useCategoryBottomSheet?: boolean
 }>(), {
   initialData: () => ({}),
   submitText: 'Simpan Transaksi',
   loading: false,
-  fixedType: undefined
+  fixedType: undefined,
+  useCategoryBottomSheet: true
 })
 
 const emit = defineEmits<{
   (e: 'submit', data: TransactionFormData): void
   (e: 'cancel'): void
 }>()
+
+const showCategorySheet = ref(false)
 
 const type = ref<CategoryType>(
   props.fixedType || props.initialData.type || 'expense'
@@ -96,6 +101,11 @@ watch(type, () => {
   if (availableCategories.value.length > 0) {
     categoryId.value = availableCategories.value[0].id!
   }
+})
+
+// Currently selected category object
+const selectedCategory = computed(() => {
+  return props.categories.find((c) => c.id === categoryId.value) || null
 })
 
 // Format helper display
@@ -180,8 +190,67 @@ const handleSubmit = () => {
       />
     </div>
 
-    <!-- Category Dropdown Select with Icons -->
+    <!-- Category Selection -->
+    <template v-if="useCategoryBottomSheet">
+      <div class="flex flex-col gap-1.5 w-full">
+        <label class="text-xs font-bold text-slate-400 uppercase tracking-wider select-none">
+          Kategori <span class="text-rose-500 ml-0.5">*</span>
+        </label>
+        
+        <button
+          type="button"
+          class="w-full border p-3 rounded-2xl text-sm font-semibold text-slate-700 bg-slate-50/50 hover:bg-slate-100/40 active:scale-[0.99] transition-all flex items-center justify-between gap-3 text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-100"
+          :class="errors.category_id ? 'border-rose-400 bg-rose-50/20' : 'border-slate-100 hover:border-slate-200'"
+          @click="showCategorySheet = true"
+        >
+          <!-- Selected category with icon -->
+          <div v-if="selectedCategory" class="flex items-center gap-3 min-w-0">
+            <div
+              class="w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0"
+              :style="{
+                backgroundColor: (selectedCategory.color || '#3b82f6') + '18',
+                color: selectedCategory.color || '#3b82f6'
+              }"
+            >
+              <i :class="`fa-solid ${selectedCategory.icon}`"></i>
+            </div>
+            <div class="flex flex-col min-w-0">
+              <span class="text-sm font-bold text-slate-800 truncate">{{ selectedCategory.name }}</span>
+              <span class="text-[11px] font-semibold text-slate-400 truncate">
+                {{ selectedCategory.type === 'income' ? 'Pemasukan' : 'Pengeluaran' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Placeholder -->
+          <span v-else class="text-sm font-semibold text-slate-400">
+            Pilih Kategori
+          </span>
+
+          <span class="text-slate-400 text-xs shrink-0 pr-1">
+            <i class="fa-solid fa-chevron-right"></i>
+          </span>
+        </button>
+
+        <span v-if="errors.category_id" class="text-xs font-semibold text-rose-500 mt-0.5">
+          {{ errors.category_id }}
+        </span>
+
+        <!-- Bottom Sheet Selection -->
+        <CategorySelectBottomSheet
+          v-model:show="showCategorySheet"
+          v-model="categoryId"
+          :categories="categories"
+          :default-type="type"
+          :allow-switch-type="!fixedType"
+          @switch-type="(newType) => type = newType"
+        />
+      </div>
+    </template>
+
+    <!-- Fallback Category Dropdown Select with Icons -->
     <BaseIconSelect
+      v-else
       id="transaction-category"
       v-model="categoryId"
       label="Kategori"

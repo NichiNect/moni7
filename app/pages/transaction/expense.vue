@@ -96,6 +96,7 @@ const handleCancel = () => {
         :accounts="accounts"
         :categories="categories"
         fixed-type="expense"
+        :use-category-bottom-sheet="true"
         submit-text="Simpan Pengeluaran"
         :loading="saving"
         @submit="handleCreateTransaction"

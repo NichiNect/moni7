@@ -18,7 +18,7 @@ const navigateTo = (path: string) => {
 </script>
 
 <template>
-  <div class="relative w-full max-w-md min-h-screen mx-auto bg-slate-50 flex flex-col shadow-[0_0_40px_rgba(0,0,0,0.15)] overflow-hidden">
+  <div class="relative w-full max-w-md h-screen h-[100dvh] mx-auto bg-slate-50 flex flex-col shadow-[0_0_40px_rgba(0,0,0,0.15)] overflow-hidden">
     <!-- Header -->
     <AppHeader />
 
@@ -27,9 +27,11 @@ const navigateTo = (path: string) => {
       <slot />
     </main>
 
-    <!-- Bottom Navigation -->
-    <div class="absolute bottom-0 left-0 right-0 w-full z-30">
-      <AppNavigation @fab-click="openMenu" />
+    <!-- Bottom Navigation (Fixed at bottom inside max-w-md container) -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 pointer-events-none">
+      <div class="pointer-events-auto">
+        <AppNavigation @fab-click="openMenu" />
+      </div>
     </div>
 
     <!-- Global Bottom Sheet -->

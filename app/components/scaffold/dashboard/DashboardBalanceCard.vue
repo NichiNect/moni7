@@ -25,7 +25,7 @@ defineProps<{
         to="/profile/settings/accounts"
         class="text-xs font-semibold text-white/80 hover:text-white bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full transition-colors flex items-center gap-1"
       >
-        <span>{{ accountCount }} Akun</span>
+        <span>{{ accountCount }} Sumber Dana</span>
         <i class="fa-solid fa-chevron-right text-[10px]"></i>
       </NuxtLink>
     </div>
@@ -35,7 +35,7 @@ defineProps<{
         {{ formatCurrency(totalBalance) }}
       </span>
       <span class="text-[11px] font-medium text-white/70 mt-1 block">
-        Gabungan saldo seluruh akun aktif
+        Total gabungan saldo
       </span>
     </div>
   </div>

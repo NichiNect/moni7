@@ -49,38 +49,40 @@ const goBack = () => {
 <template>
   <header
     class="transition-colors duration-300 w-full z-20"
-    :class="isHome ? 'bg-brand-500 text-white pb-8 rounded-b-[2rem] shadow-md' : 'bg-slate-50 text-slate-900'"
+    :class="isHome ? 'bg-brand-500 text-white pb-3 pt-3 rounded-b-2xl shadow-sm' : 'bg-slate-50 text-slate-900'"
   >
-    <!-- Home Header style -->
-    <div v-if="isHome" class="px-6 pt-6 pb-2">
-      <div class="flex items-center justify-between">
-        <!-- User Info & Avatar -->
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-white/20 border border-white/30 flex items-center justify-center text-white font-bold text-lg">
+    <!-- Home Header style (Compact two-level text like previous, but shorter height) -->
+    <div v-if="isHome" class="px-5">
+      <div class="flex items-center justify-between gap-3">
+        <!-- User Info & Avatar (Avatar + Two-line text) -->
+        <NuxtLink to="/profile" class="flex items-center gap-3 min-w-0 group cursor-pointer">
+          <div class="w-9 h-9 rounded-full bg-white/20 border border-white/30 flex items-center justify-center text-white font-bold text-sm shrink-0 group-hover:bg-white/30 transition-colors">
             {{ activeUser?.name ? activeUser.name.charAt(0).toUpperCase() : 'Y' }}
           </div>
-          <div class="flex flex-col">
-            <span class="text-xs text-white/80">Selamat datang,</span>
-            <span class="text-base font-bold tracking-wide">{{ activeUser?.name || 'Pengguna' }}</span>
+          <div class="flex flex-col min-w-0">
+            <span class="text-[11px] text-white/80 leading-tight">Selamat datang,</span>
+            <span class="text-sm font-bold tracking-wide text-white truncate group-hover:text-white/95">
+              {{ activeUser?.name || 'Pengguna' }}
+            </span>
           </div>
-        </div>
+        </NuxtLink>
 
         <!-- Header Actions -->
-        <div class="flex items-center gap-2">
-          <!-- Moni Premium / Badge -->
-          <div class="flex items-center gap-1 bg-white/25 border border-white/20 px-3 py-1 rounded-full text-xs font-semibold hover:bg-white/30 cursor-pointer active:scale-95 transition-all">
-            <i class="fa-solid fa-crown text-amber-300"></i>
-            <span>Komisi Tak Terbatas</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Moni Premium Badge -->
+          <div class="flex items-center gap-1 bg-white/20 border border-white/25 px-2.5 py-1 rounded-full text-xs font-semibold hover:bg-white/30 cursor-pointer active:scale-95 transition-all text-white">
+            <i class="fa-solid fa-crown text-amber-300 text-[10px]"></i>
+            <span class="text-[11px]">Komisi Tak Terbatas</span>
           </div>
           
           <!-- Cards/Wallet Icon -->
-          <button 
-            type="button" 
-            class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
-            title="Wallet"
+          <NuxtLink 
+            to="/profile/settings/accounts" 
+            class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
+            title="Kelola Akun"
           >
-            <i class="fa-solid fa-wallet text-sm"></i>
-          </button>
+            <i class="fa-solid fa-wallet text-xs"></i>
+          </NuxtLink>
         </div>
       </div>
     </div>
