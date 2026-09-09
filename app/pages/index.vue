@@ -3,28 +3,38 @@ import type { AccountInterface } from '@/models/account.model'
 import type { CategoryInterface } from '@/models/category.model'
 import type { TransactionInterface } from '@/models/transaction.model'
 import { getTotalBalance, getAccounts } from '@/services/account.service'
-import { getTransactions } from '@/services/transaction.service'
+import { getTransactions, getMonthlyComparison } from '@/services/transaction.service'
+import type { MonthlyComparisonData } from '@/services/transaction.service'
 import { getCategories } from '@/services/category.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
+import { useDataEvents } from '@/composables/useDataEvents'
 import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
 import DashboardBalanceCard from '~/components/scaffold/dashboard/DashboardBalanceCard.vue'
 import DashboardIncomeCard from '~/components/scaffold/dashboard/DashboardIncomeCard.vue'
 import DashboardExpenseCard from '~/components/scaffold/dashboard/DashboardExpenseCard.vue'
-import DashboardSummary from '~/components/scaffold/dashboard/DashboardSummary.vue'
+import DashboardComparisonCard from '~/components/scaffold/dashboard/DashboardComparisonCard.vue'
 import DashboardRecentTransactions from '~/components/scaffold/dashboard/DashboardRecentTransactions.vue'
-import moment from 'moment'
 
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()
 const { showToast } = useToast()
+const { refreshSignal } = useDataEvents()
 
 const accounts = ref<AccountInterface[]>([])
 const categories = ref<CategoryInterface[]>([])
 const recentTransactions = ref<TransactionInterface[]>([])
 const totalBalance = ref(0)
-const monthlyIncome = ref(0)
-const monthlyExpense = ref(0)
+const monthlyComparison = ref<MonthlyComparisonData>({
+  currentMonthIncome: 0,
+  previousMonthIncome: 0,
+  incomeDiff: 0,
+  incomeDiffPercentage: 0,
+  currentMonthExpense: 0,
+  previousMonthExpense: 0,
+  expenseDiff: 0,
+  expenseDiffPercentage: 0
+})
 const loading = ref(true)
 
 const loadDashboardData = async () => {
@@ -34,33 +44,25 @@ const loadDashboardData = async () => {
   try {
     const userId = activeUser.value.id
 
-    // Calculate current month date range
-    const startOfMonth = moment().startOf('month').valueOf()
-    const endOfMonth = moment().endOf('month').valueOf()
-
-    const [accList, catList, totalBal, monthTxList, recentTxList] = await Promise.all([
+    const [
+      accList,
+      catList,
+      totalBal,
+      recentTxList,
+      comparisonData
+    ] = await Promise.all([
       getAccounts(userId),
       getCategories(userId),
       getTotalBalance(userId),
-      getTransactions(userId, { startDate: startOfMonth, endDate: endOfMonth }),
-      getTransactions(userId, { limit: 5 })
+      getTransactions(userId, { limit: 8 }),
+      getMonthlyComparison(userId)
     ])
 
     accounts.value = accList
     categories.value = catList
     totalBalance.value = totalBal
     recentTransactions.value = recentTxList
-
-    // Calculate monthly income and expense from current month transactions
-    let incomeSum = 0
-    let expenseSum = 0
-    for (const tx of monthTxList) {
-      if (tx.type === 'income') incomeSum += tx.amount
-      else if (tx.type === 'expense') expenseSum += tx.amount
-    }
-
-    monthlyIncome.value = incomeSum
-    monthlyExpense.value = expenseSum
+    monthlyComparison.value = comparisonData
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal memuat data dashboard'
     showToast(msg, 'error')
@@ -72,6 +74,17 @@ const loadDashboardData = async () => {
 onMounted(async () => {
   await refreshActiveUser()
   await loadDashboardData()
+
+  // Real-time listener for app-wide mutations (no full-page reload needed)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('moni7:refresh', loadDashboardData)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('moni7:refresh', loadDashboardData)
+  }
 })
 
 // Refresh dashboard automatically when active user changes
@@ -79,8 +92,9 @@ watch(() => activeUser.value?.id, (newId) => {
   if (newId) loadDashboardData()
 })
 
-const netBalance = computed(() => {
-  return monthlyIncome.value - monthlyExpense.value
+// Refresh dashboard when data refresh signal fires from composable
+watch(refreshSignal, () => {
+  loadDashboardData()
 })
 
 const handleCreateTransaction = () => {
@@ -89,10 +103,10 @@ const handleCreateTransaction = () => {
 </script>
 
 <template>
-  <div class="px-6 py-4 flex flex-col gap-6">
+  <div class="px-6 py-4 flex flex-col gap-5">
     <!-- Loading Skeleton -->
-    <div v-if="loading" class="py-6 flex flex-col gap-6">
-      <BaseLoading type="skeleton" :skeleton-rows="4" />
+    <div v-if="loading" class="py-6 flex flex-col gap-5">
+      <BaseLoading type="skeleton" :skeleton-rows="5" />
     </div>
 
     <template v-else>
@@ -102,23 +116,22 @@ const handleCreateTransaction = () => {
         :account-count="accounts.length"
       />
 
-      <!-- Quick Income & Expense Cards Grid -->
+      <!-- 3. Income & Expense This Month Grid -->
       <div class="grid grid-cols-2 gap-3">
-        <DashboardIncomeCard :income-amount="monthlyIncome" />
-        <DashboardExpenseCard :expense-amount="monthlyExpense" />
+        <DashboardIncomeCard :income-amount="monthlyComparison.currentMonthIncome" />
+        <DashboardExpenseCard :expense-amount="monthlyComparison.currentMonthExpense" />
       </div>
 
-      <!-- Monthly Summary Card -->
-      <DashboardSummary
-        :income="monthlyIncome"
-        :expense="monthlyExpense"
-        :net-balance="netBalance"
+      <!-- 4. Monthly Comparison Card (Bulan Ini vs Bulan Lalu) -->
+      <DashboardComparisonCard
+        :comparison="monthlyComparison"
       />
 
-      <!-- Recent Transactions Section -->
+      <!-- 5. Recent Transactions (Up to 8 items) -->
       <DashboardRecentTransactions
         :transactions="recentTransactions"
         :categories="categories"
+        :accounts="accounts"
         @create="handleCreateTransaction"
       />
     </template>

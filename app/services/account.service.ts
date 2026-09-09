@@ -7,6 +7,7 @@ import {
   getByIdFromStore,
   getAllFromStore
 } from '@/helpers/indexed-db.helper'
+import { triggerDataRefresh } from '@/composables/useDataEvents'
 
 /**
  * Checks if an account name already exists for a user.
@@ -55,6 +56,7 @@ export async function createAccount(
   }
 
   const id = await addToStore<Omit<AccountInterface, 'id'>>(STORES.ACCOUNTS, accountData)
+  triggerDataRefresh()
   return { id, ...accountData }
 }
 
@@ -95,6 +97,7 @@ export async function updateAccount(
   }
 
   await updateInStore<AccountInterface>(STORES.ACCOUNTS, updatedAccount)
+  triggerDataRefresh()
   return updatedAccount
 }
 
@@ -115,6 +118,7 @@ export async function deleteAccount(id: number): Promise<void> {
   }
 
   await deleteFromStore(STORES.ACCOUNTS, id)
+  triggerDataRefresh()
 }
 
 /**
@@ -150,7 +154,7 @@ export async function searchAccounts(userId: number, query: string): Promise<Acc
 export async function getDefaultAccount(userId: number): Promise<AccountInterface | null> {
   const accounts = await getAccounts(userId)
   const defaultAcc = accounts.find((acc) => acc.is_default)
-  return defaultAcc ?? (accounts.length > 0 ? accounts[0] : null)
+  return defaultAcc ?? accounts[0] ?? null
 }
 
 /**

@@ -10,6 +10,8 @@ import {
 } from '@/helpers/indexed-db.helper'
 import { findAccountById, updateAccountBalance } from './account.service'
 import { findCategoryById } from './category.service'
+import { triggerDataRefresh } from '@/composables/useDataEvents'
+import moment from 'moment'
 
 export interface TransactionFilterOptions {
   accountId?: number
@@ -89,6 +91,8 @@ export async function createTransaction(
   const balanceDelta = createdTx.type === 'income' ? createdTx.amount : -createdTx.amount
   await updateAccountBalance(createdTx.account_id, balanceDelta)
 
+  triggerDataRefresh()
+
   return createdTx
 }
 
@@ -131,6 +135,8 @@ export async function updateTransaction(
   const newDelta = updatedTx.type === 'income' ? updatedTx.amount : -updatedTx.amount
   await updateAccountBalance(updatedTx.account_id, newDelta)
 
+  triggerDataRefresh()
+
   return updatedTx
 }
 
@@ -148,6 +154,8 @@ export async function deleteTransaction(id: number): Promise<void> {
   await updateAccountBalance(existing.account_id, rollbackDelta)
 
   await deleteFromStore(STORES.TRANSACTIONS, id)
+
+  triggerDataRefresh()
 }
 
 /**
@@ -344,3 +352,69 @@ export async function getReportData(
     cashFlowTrend
   }
 }
+
+// =============================================
+// Monthly Comparison Aggregation (Phase 2 Sprint 16)
+// =============================================
+
+export interface MonthlyComparisonData {
+  currentMonthIncome: number
+  previousMonthIncome: number
+  incomeDiff: number
+  incomeDiffPercentage: number
+  currentMonthExpense: number
+  previousMonthExpense: number
+  expenseDiff: number
+  expenseDiffPercentage: number
+}
+
+/**
+ * Computes financial performance comparison between the current month and the previous month.
+ */
+export async function getMonthlyComparison(userId: number): Promise<MonthlyComparisonData> {
+  const currentMonthStart = moment().startOf('month').valueOf()
+  const currentMonthEnd = moment().endOf('month').valueOf()
+  const previousMonthStart = moment().subtract(1, 'month').startOf('month').valueOf()
+  const previousMonthEnd = moment().subtract(1, 'month').endOf('month').valueOf()
+
+  const [currentTxs, previousTxs] = await Promise.all([
+    getTransactions(userId, { startDate: currentMonthStart, endDate: currentMonthEnd }),
+    getTransactions(userId, { startDate: previousMonthStart, endDate: previousMonthEnd })
+  ])
+
+  let currentMonthIncome = 0
+  let currentMonthExpense = 0
+  for (const tx of currentTxs) {
+    if (tx.type === 'income') currentMonthIncome += tx.amount
+    else if (tx.type === 'expense') currentMonthExpense += tx.amount
+  }
+
+  let previousMonthIncome = 0
+  let previousMonthExpense = 0
+  for (const tx of previousTxs) {
+    if (tx.type === 'income') previousMonthIncome += tx.amount
+    else if (tx.type === 'expense') previousMonthExpense += tx.amount
+  }
+
+  const incomeDiff = currentMonthIncome - previousMonthIncome
+  const incomeDiffPercentage = previousMonthIncome === 0
+    ? (currentMonthIncome > 0 ? 100 : 0)
+    : Math.round((incomeDiff / previousMonthIncome) * 100)
+
+  const expenseDiff = currentMonthExpense - previousMonthExpense
+  const expenseDiffPercentage = previousMonthExpense === 0
+    ? (currentMonthExpense > 0 ? 100 : 0)
+    : Math.round((expenseDiff / previousMonthExpense) * 100)
+
+  return {
+    currentMonthIncome,
+    previousMonthIncome,
+    incomeDiff,
+    incomeDiffPercentage,
+    currentMonthExpense,
+    previousMonthExpense,
+    expenseDiff,
+    expenseDiffPercentage
+  }
+}
+
