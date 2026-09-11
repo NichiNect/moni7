@@ -18,9 +18,11 @@ import ImportCsvDialog from '~/components/scaffold/settings/ImportCsvDialog.vue'
 import ExportCsvDialog from '~/components/scaffold/settings/ExportCsvDialog.vue'
 import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
 import BaseBottomSheet from '~/components/base/navigation/BaseBottomSheet.vue'
+import { usePwaInstall } from '@/composables/usePwaInstall'
 
 const { activeUser, refreshActiveUser } = useActiveUser()
 const { showToast } = useToast()
+const { isInstalled, installApp } = usePwaInstall()
 
 const showImportDialog = ref(false)
 const showExportDialog = ref(false)
@@ -29,6 +31,13 @@ const showResetDialog = ref(false)
 const showAboutDialog = ref(false)
 
 const loadingAction = ref(false)
+
+const handleInstallClick = async () => {
+  const installed = await installApp()
+  if (installed) {
+    showToast('Aplikasi berhasil dipasang! 🎉', 'success')
+  }
+}
 
 onMounted(() => {
   refreshActiveUser()
@@ -257,8 +266,26 @@ const handleResetDatabase = async () => {
       />
     </SettingGroup>
 
-    <!-- Group 3: Informasi Aplikasi -->
-    <SettingGroup title="Tentang">
+    <!-- Group 3: Informasi & Instalasi Aplikasi -->
+    <SettingGroup title="Aplikasi & PWA">
+      <SettingItem
+        v-if="!isInstalled"
+        title="Install Aplikasi Moni7"
+        subtitle="Pasang ke layar utama untuk akses instan & offline"
+        icon="fa-mobile-screen-button"
+        icon-color="text-brand-500"
+        badge="Install"
+        @click="handleInstallClick"
+      />
+      <SettingItem
+        v-else
+        title="Aplikasi Terpasang (PWA)"
+        subtitle="Berjalan di mode standalone offline"
+        icon="fa-circle-check"
+        icon-color="text-emerald-500"
+        badge="Aktif"
+      />
+
       <SettingItem
         title="Informasi Aplikasi Moni7"
         subtitle="PWA Offline-First Mobile Finance"
@@ -320,9 +347,11 @@ const handleResetDatabase = async () => {
       title="Tentang Moni7"
     >
       <div class="flex flex-col items-center text-center gap-3 py-2">
-        <div class="w-16 h-16 rounded-3xl bg-brand-500 text-white flex items-center justify-center text-3xl font-extrabold shadow-md shadow-brand-200 mb-1">
-          M7
-        </div>
+        <img
+          src="/icon-192.png"
+          alt="Moni7 Icon"
+          class="w-16 h-16 rounded-2xl shadow-md border border-slate-100 object-cover mb-1"
+        />
         <h3 class="text-base font-extrabold text-slate-800">Moni7 Personal Finance</h3>
         <span class="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">Versi 1.0.0 Production Ready</span>
 

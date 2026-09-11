@@ -3,6 +3,7 @@ import AppHeader from '~/components/scaffold/layout/AppHeader.vue'
 import AppNavigation from '~/components/scaffold/layout/AppNavigation.vue'
 import BaseBottomSheet from '~/components/base/navigation/BaseBottomSheet.vue'
 import BaseToast from '~/components/base/feedback/BaseToast.vue'
+import PwaInstallBanner from '~/components/scaffold/layout/PwaInstallBanner.vue'
 
 const showBottomSheet = ref(false)
 const router = useRouter()
@@ -21,6 +22,9 @@ const navigateTo = (path: string) => {
   <div class="relative w-full max-w-md h-screen h-[100dvh] mx-auto bg-slate-50 flex flex-col shadow-[0_0_40px_rgba(0,0,0,0.15)] overflow-hidden">
     <!-- Header -->
     <AppHeader />
+
+    <!-- PWA Install Banner -->
+    <PwaInstallBanner />
 
     <!-- Main Content Area -->
     <main class="flex-1 overflow-y-auto no-scrollbar w-full pb-20">

@@ -18,28 +18,66 @@ export default defineNuxtConfig({
   pwa: {
     registerType: 'autoUpdate',
     manifest: {
-      name: 'Moni7 Personal Finance',
+      id: '/',
+      name: 'Moni7 — Financial Management',
       short_name: 'Moni7',
-      description: 'Offline-first mobile personal finance tracker',
-      theme_color: '#3b82f6',
+      description: 'Aplikasi pencatat keuangan offline-first mobile personal finance tracker',
+      theme_color: '#00abc8',
       background_color: '#f8fafc',
       display: 'standalone',
       orientation: 'portrait',
+      start_url: '/',
+      scope: '/',
+      categories: ['finance', 'productivity', 'utilities'],
       icons: [
         {
           src: '/icon-192.png',
           sizes: '192x192',
-          type: 'image/png'
+          type: 'image/png',
+          purpose: 'any'
         },
         {
           src: '/icon-512.png',
           sizes: '512x512',
-          type: 'image/png'
+          type: 'image/png',
+          purpose: 'any'
+        },
+        {
+          src: '/icon-maskable-192.png',
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'maskable'
+        },
+        {
+          src: '/icon-maskable-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable'
+        }
+      ],
+      screenshots: [
+        {
+          src: '/screenshots/screen-1.jpg',
+          sizes: '1080x2400',
+          type: 'image/jpeg',
+          form_factor: 'narrow',
+          label: 'Dashboard Moni7'
+        },
+        {
+          src: '/screenshots/screen-2.jpg',
+          sizes: '1080x2400',
+          type: 'image/jpeg',
+          form_factor: 'narrow',
+          label: 'Laporan Keuangan Moni7'
         }
       ]
     },
     workbox: {
-      navigateFallback: '/'
+      navigateFallback: '/',
+      globPatterns: ['**/*.{js,css,html,png,svg,ico,woff,woff2}']
+    },
+    client: {
+      installPrompt: true
     },
     devOptions: {
       enabled: true,
