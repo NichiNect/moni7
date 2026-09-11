@@ -11,6 +11,7 @@ import {
 import { findAccountById, updateAccountBalance } from './account.service'
 import { findCategoryById } from './category.service'
 import { triggerDataRefresh } from '@/composables/useDataEvents'
+import { compareKeyword } from '@/helpers/search.helper'
 import moment from 'moment'
 
 export interface TransactionFilterOptions {
@@ -19,6 +20,8 @@ export interface TransactionFilterOptions {
   type?: CategoryType
   startDate?: number
   endDate?: number
+  minAmount?: number
+  maxAmount?: number
   search?: string
   limit?: number
   offset?: number
@@ -199,10 +202,15 @@ export async function getTransactions(
   if (options.endDate) {
     transactions = transactions.filter((t) => t.transaction_date <= options.endDate!)
   }
+  if (options.minAmount !== undefined) {
+    transactions = transactions.filter((t) => t.amount >= options.minAmount!)
+  }
+  if (options.maxAmount !== undefined) {
+    transactions = transactions.filter((t) => t.amount <= options.maxAmount!)
+  }
   if (options.search) {
-    const q = options.search.toLowerCase()
-    transactions = transactions.filter(
-      (t) => t.description.toLowerCase().includes(q)
+    transactions = transactions.filter((t) =>
+      compareKeyword(t.description, options.search!)
     )
   }
 

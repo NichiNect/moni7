@@ -1,5 +1,5 @@
 export const DB_NAME = 'moni7_db'
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 export const STORES = {
   USERS: 'users',
@@ -8,7 +8,8 @@ export const STORES = {
   TRANSACTIONS: 'transactions',
   GOALS: 'goals',
   LOANS: 'loans',
-  LOAN_PAYMENTS: 'loan_payments'
+  LOAN_PAYMENTS: 'loan_payments',
+  SEARCH_HISTORY: 'search_history'
 } as const
 
 export type StoreName = (typeof STORES)[keyof typeof STORES]

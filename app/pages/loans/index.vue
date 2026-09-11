@@ -9,6 +9,7 @@ import { formatCurrency } from '@/helpers/currency.helper'
 import LoanList from '~/components/scaffold/loan/LoanList.vue'
 import LoanEmptyState from '~/components/scaffold/loan/LoanEmptyState.vue'
 import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
+import BaseSearch from '~/components/base/input/BaseSearch.vue'
 
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()
@@ -157,23 +158,12 @@ const handleSelectLoan = (loan: LoanInterface) => {
       </div>
 
       <!-- Search Input Bar -->
-      <div class="relative flex items-center">
-        <i class="fa-solid fa-magnifying-glass absolute left-4 text-xs text-slate-400"></i>
-        <input
-          v-model="searchQuery"
-          type="text"
-          placeholder="Cari nama kontak atau keterangan..."
-          class="w-full pl-10 pr-9 py-2.5 bg-white border border-slate-200/80 rounded-2xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all placeholder:text-slate-400 shadow-soft-sm"
-        />
-        <button
-          v-if="searchQuery"
-          type="button"
-          class="absolute right-3 text-xs text-slate-400 hover:text-slate-600"
-          @click="searchQuery = ''"
-        >
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
+      <BaseSearch
+        id="loans-search"
+        v-model="searchQuery"
+        placeholder="Cari nama kontak atau keterangan..."
+        @clear="searchQuery = ''"
+      />
 
       <!-- Filter Controls: Type & Status Pill Buttons -->
       <div class="flex flex-col gap-2">

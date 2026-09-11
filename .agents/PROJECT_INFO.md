@@ -17,7 +17,7 @@ Status:
   In Progress
 
 CurrentSprint:
-  17
+  18
 
 CurrentVersion:
   V1

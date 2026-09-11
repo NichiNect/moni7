@@ -3,6 +3,7 @@ import type { TransactionInterface } from '@/models/transaction.model'
 import type { CategoryInterface } from '@/models/category.model'
 import type { AccountInterface } from '@/models/account.model'
 import TransactionAmount from '~/components/scaffold/transaction/TransactionAmount.vue'
+import { highlightKeyword } from '@/helpers/search.helper'
 import moment from 'moment'
 import 'moment/locale/id'
 
@@ -12,6 +13,7 @@ const props = defineProps<{
   transaction: TransactionInterface
   category?: CategoryInterface | null
   account?: AccountInterface | null
+  searchQuery?: string
 }>()
 
 defineEmits<{
@@ -26,6 +28,7 @@ const formattedDate = computed(() => {
 </script>
 
 <template>
+  <!-- eslint-disable vue/no-v-html -->
   <div
     class="bg-white rounded-2xl p-4 shadow-soft-sm border border-slate-100/80 hover:border-slate-200 transition-all flex items-center justify-between gap-3 group cursor-pointer"
     @click="$emit('click', transaction)"
@@ -44,7 +47,16 @@ const formattedDate = computed(() => {
 
       <!-- Description & Metadata -->
       <div class="flex flex-col min-w-0">
-        <span class="text-sm font-bold text-slate-800 truncate">
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <span
+          v-if="searchQuery"
+          class="text-sm font-bold text-slate-800 truncate"
+          v-html="highlightKeyword(transaction.description || category?.name || 'Transaksi', searchQuery)"
+        ></span>
+        <span
+          v-else
+          class="text-sm font-bold text-slate-800 truncate"
+        >
           {{ transaction.description || category?.name || 'Transaksi' }}
         </span>
         <div class="flex items-center gap-2 text-[11px] text-slate-400 font-medium mt-0.5 truncate">

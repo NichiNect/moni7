@@ -11,9 +11,11 @@ const props = withDefaults(defineProps<{
   accounts: AccountInterface[]
   hasMore?: boolean
   loadingMore?: boolean
+  searchQuery?: string
 }>(), {
   hasMore: false,
-  loadingMore: false
+  loadingMore: false,
+  searchQuery: ''
 })
 
 const emit = defineEmits<{
@@ -41,7 +43,7 @@ onMounted(() => {
   if (typeof window !== 'undefined' && 'IntersectionObserver' in window) {
     observer = new globalThis.IntersectionObserver((entries) => {
       const target = entries[0]
-      if (target.isIntersecting && props.hasMore && !props.loadingMore) {
+      if (target?.isIntersecting && props.hasMore && !props.loadingMore) {
         emit('load-more')
       }
     }, { threshold: 0.1 })
@@ -73,6 +75,7 @@ onUnmounted(() => {
         :transaction="tx"
         :category="getCategory(tx.category_id)"
         :account="getAccount(tx.account_id)"
+        :search-query="searchQuery"
         @click="$emit('click', tx)"
         @edit="$emit('edit', tx)"
         @delete="$emit('delete', tx)"

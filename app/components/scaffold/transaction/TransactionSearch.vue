@@ -1,22 +1,36 @@
 <script setup lang="ts">
-import BaseInput from '~/components/base/input/BaseInput.vue'
+import BaseSearch from '~/components/base/input/BaseSearch.vue'
 
-defineProps<{
-  modelValue: string
-}>()
+withDefaults(
+  defineProps<{
+    modelValue: string
+    placeholder?: string
+    loading?: boolean
+  }>(),
+  {
+    placeholder: 'Cari transaksi berdasarkan deskripsi...',
+    loading: false
+  }
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
+  (e: 'search', value: string): void
+  (e: 'clear'): void
 }>()
 </script>
 
 <template>
   <div class="w-full">
-    <BaseInput
+    <BaseSearch
       id="search-transaction"
       :model-value="modelValue"
-      placeholder="Cari transaksi berdasarkan deskripsi..."
+      :placeholder="placeholder"
+      :loading="loading"
       @update:model-value="emit('update:modelValue', $event)"
+      @search="emit('search', $event)"
+      @clear="emit('clear')"
     />
   </div>
 </template>
+

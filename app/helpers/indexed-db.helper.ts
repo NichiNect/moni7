@@ -13,7 +13,7 @@ export interface StoreSpec {
   storeName: string
   keyPath?: string
   autoIncrement?: boolean
-  indexes?: IndexSpec[]
+  indexes?: readonly IndexSpec[] | IndexSpec[]
 }
 
 /**
@@ -46,7 +46,7 @@ export const createStore = (
  */
 export const createIndexes = (
   store: IDBObjectStore,
-  indexes: IndexSpec[]
+  indexes: readonly IndexSpec[] | IndexSpec[]
 ): void => {
   for (const index of indexes) {
     if (!store.indexNames.contains(index.name)) {
