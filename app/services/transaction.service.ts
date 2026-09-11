@@ -264,9 +264,15 @@ export interface ReportData {
 export async function getReportData(
   userId: number,
   startDate: number,
-  endDate: number
+  endDate: number,
+  options: { accountId?: number; categoryId?: number } = {}
 ): Promise<ReportData> {
-  const transactions = await getTransactions(userId, { startDate, endDate })
+  const transactions = await getTransactions(userId, {
+    startDate,
+    endDate,
+    accountId: options.accountId,
+    categoryId: options.categoryId
+  })
 
   let totalIncome = 0
   let totalExpense = 0
@@ -336,11 +342,15 @@ export async function getReportData(
   // Build daily cash flow sorted by date
   const cashFlowTrend: CashFlowPoint[] = [...dailyMap.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([dateKey, data]) => ({
-      label: dateKey.slice(5).replace('-', '/'),
-      income: data.income,
-      expense: data.expense
-    }))
+    .map(([dateKey, data]) => {
+      // dateKey is YYYY-MM-DD -> convert to DD/MM
+      const [, mm, dd] = dateKey.split('-')
+      return {
+        label: `${dd}/${mm}`,
+        income: data.income,
+        expense: data.expense
+      }
+    })
 
   return {
     totalIncome,

@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import type { ReportData } from '@/services/transaction.service'
-import { getReportData } from '@/services/transaction.service'
+import type { ReportData, MonthlyComparisonData } from '@/services/transaction.service'
+import { getReportData, getMonthlyComparison } from '@/services/transaction.service'
+import { getAccounts } from '@/services/account.service'
+import { getCategories } from '@/services/category.service'
+import type { AccountInterface } from '@/models/account.model'
+import type { CategoryInterface } from '@/models/category.model'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
+import { useDataEvents } from '@/composables/useDataEvents'
 import type { ReportPeriod } from '~/components/scaffold/reports/ReportFilter.vue'
 import ReportFilter from '~/components/scaffold/reports/ReportFilter.vue'
 import ReportSummaryCard from '~/components/scaffold/reports/ReportSummaryCard.vue'
+import ReportComparisonCard from '~/components/scaffold/reports/ReportComparisonCard.vue'
 import IncomeExpenseChart from '~/components/scaffold/reports/IncomeExpenseChart.vue'
 import ExpenseCategoryChart from '~/components/scaffold/reports/ExpenseCategoryChart.vue'
 import CashFlowChart from '~/components/scaffold/reports/CashFlowChart.vue'
@@ -17,10 +23,17 @@ import moment from 'moment'
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()
 const { showToast } = useToast()
+const { refreshSignal } = useDataEvents()
 
 const selectedPeriod = ref<ReportPeriod>('this_month')
+const selectedAccountId = ref<number | undefined>(undefined)
+const selectedCategoryId = ref<number | undefined>(undefined)
+
+const accounts = ref<AccountInterface[]>([])
+const categories = ref<CategoryInterface[]>([])
 const loading = ref(true)
 const reportData = ref<ReportData | null>(null)
+const monthlyComparison = ref<MonthlyComparisonData | null>(null)
 
 // Current date range
 const dateStart = ref(moment().startOf('month').valueOf())
@@ -50,11 +63,26 @@ async function loadReport() {
 
   loading.value = true
   try {
-    reportData.value = await getReportData(
-      activeUser.value.id,
-      dateStart.value,
-      dateEnd.value
-    )
+    const userId = activeUser.value.id
+    const [data, comparison, accList, catList] = await Promise.all([
+      getReportData(
+        userId,
+        dateStart.value,
+        dateEnd.value,
+        {
+          accountId: selectedAccountId.value,
+          categoryId: selectedCategoryId.value
+        }
+      ),
+      getMonthlyComparison(userId),
+      getAccounts(userId),
+      getCategories(userId)
+    ])
+
+    reportData.value = data
+    monthlyComparison.value = comparison
+    accounts.value = accList
+    categories.value = catList
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal memuat laporan'
     showToast(msg, 'error')
@@ -82,25 +110,49 @@ function handleCreateTransaction() {
 onMounted(async () => {
   await refreshActiveUser()
   await loadReport()
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('moni7:refresh', loadReport)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('moni7:refresh', loadReport)
+  }
 })
 
 // Refresh when active user changes
 watch(() => activeUser.value?.id, (newId) => {
   if (newId) loadReport()
 })
+
+// Refresh when data refresh signal fires from other components
+watch(refreshSignal, () => {
+  loadReport()
+})
+
+// Re-query report whenever account or category filter changes
+watch([selectedAccountId, selectedCategoryId], () => {
+  loadReport()
+})
 </script>
 
 <template>
   <div class="px-6 py-4 flex flex-col gap-5">
-    <!-- Period Filter -->
+    <!-- Period & Advanced Filters -->
     <ReportFilter
       v-model="selectedPeriod"
+      v-model:selected-account-id="selectedAccountId"
+      v-model:selected-category-id="selectedCategoryId"
+      :accounts="accounts"
+      :categories="categories"
       @date-range-change="handleDateRangeChange"
     />
 
     <!-- Loading Skeleton -->
     <div v-if="loading" class="py-6 flex flex-col gap-6">
-      <BaseLoading type="skeleton" :skeleton-rows="4" />
+      <BaseLoading type="skeleton" :skeleton-rows="5" />
     </div>
 
     <!-- Empty State -->
@@ -110,7 +162,7 @@ watch(() => activeUser.value?.id, (newId) => {
 
     <!-- Report Content -->
     <template v-else-if="reportData">
-      <!-- Summary Card -->
+      <!-- 1. Summary Card -->
       <ReportSummaryCard
         :total-income="reportData.totalIncome"
         :total-expense="reportData.totalExpense"
@@ -119,33 +171,33 @@ watch(() => activeUser.value?.id, (newId) => {
         :period-label="periodLabel"
       />
 
-      <!-- Income vs Expense Doughnut -->
+      <!-- 2. Income vs Expense Doughnut Chart -->
       <IncomeExpenseChart
         :total-income="reportData.totalIncome"
         :total-expense="reportData.totalExpense"
       />
 
-      <!-- Expense by Category Chart -->
+      <!-- 3. Cash Flow Trend Line Chart -->
+      <CashFlowChart
+        :cash-flow-data="reportData.cashFlowTrend"
+      />
+
+      <!-- 4. Expense by Category Chart -->
       <ExpenseCategoryChart
         :categories="reportData.expenseByCategory"
         :total-expense="reportData.totalExpense"
       />
 
-      <!-- Cash Flow Trend Line Chart -->
-      <CashFlowChart
-        :cash-flow-data="reportData.cashFlowTrend"
+      <!-- 5. Monthly Comparison Card -->
+      <ReportComparisonCard
+        v-if="monthlyComparison"
+        :comparison="monthlyComparison"
       />
 
-      <!-- Top Expense Categories -->
+      <!-- 6. Top Spending Categories -->
       <TopCategoryList
         :categories="reportData.expenseByCategory"
-        title="Top Pengeluaran"
-      />
-
-      <!-- Top Income Categories -->
-      <TopCategoryList
-        :categories="reportData.incomeByCategory"
-        title="Top Pemasukan"
+        title="Top Pengeluaran Kategori"
       />
     </template>
   </div>

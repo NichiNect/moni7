@@ -184,3 +184,24 @@ export async function restoreDefaultData(): Promise<{ userId: number; accountId:
 export async function resetDatabase(): Promise<{ userId: number; accountId: number; categoriesCount: number }> {
   return await resetEntireDatabase()
 }
+
+/**
+ * Manually populates example demo data (transactions, accounts, goals, loans) for demonstration.
+ * This is never called automatically.
+ */
+export async function populateExampleData(): Promise<{
+  accountsAdded: number
+  transactionsAdded: number
+  goalsAdded: number
+  loansAdded: number
+}> {
+  const activeUser = await getActiveUser()
+  if (!activeUser?.id) {
+    throw new Error('Pengguna aktif tidak ditemukan')
+  }
+
+  const { seedExampleData } = await import('@/database/seeders/example-data')
+  const db = await openDatabase()
+  return await seedExampleData(db, activeUser.id)
+}
+

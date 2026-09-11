@@ -9,7 +9,8 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "seed:example": "node scripts/seed-example.mjs"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",

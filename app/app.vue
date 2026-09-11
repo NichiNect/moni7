@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useToast } from '@/composables/useToast'
+
 // eslint-disable-next-line no-undef
 useHead({
   title: 'Moni7 — Financial Management',
@@ -13,6 +15,27 @@ useHead({
     { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
     { rel: 'apple-touch-icon', href: '/icon-192.png' }
   ]
+})
+
+const route = useRoute()
+const router = useRouter()
+const { showToast } = useToast()
+
+onMounted(async () => {
+  // Check if terminal command triggered example seeder via `?seed=example`
+  if (route.query.seed === 'example') {
+    try {
+      const { populateExampleData } = await import('@/services/user.service')
+      const result = await populateExampleData()
+      showToast(`Data contoh development berhasil disuntikkan! (${result.transactionsAdded} transaksi, ${result.accountsAdded} akun)`, 'success')
+
+      const cleanQuery = { ...route.query }
+      delete cleanQuery.seed
+      router.replace({ query: cleanQuery })
+    } catch (err: unknown) {
+      console.error('Failed to run example data seeder:', err)
+    }
+  }
 })
 </script>
 

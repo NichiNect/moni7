@@ -19,7 +19,7 @@ const headerConfig = computed(() => {
   if (path === '/') {
     return { title: `Selamat datang, ${activeUser.value?.name || 'Pengguna'}`, subtitle: 'Komisi Tak Terbatas' }
   } else if (path === '/reports') {
-    return { title: 'Laporan', subtitle: 'Ikhtisar keuangan Anda' }
+    return { title: 'Laporan', subtitle: 'Laporan keuangan Anda' }
   } else if (path === '/goals') {
     return { title: 'Anggaran', subtitle: 'Rencana & target tabungan' }
   } else if (path === '/profile') {
