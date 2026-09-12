@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import type { GoalInterface } from '@/models/goal.model'
-import { calculateGoalProgress } from '@/services/goal.service'
+import {
+  calculateGoalProgress,
+  calculateGoalMilestones,
+  calculateGoalStatistics,
+  getGoalTimeline
+} from '@/services/goal.service'
 import GoalProgress from '~/components/scaffold/goal/GoalProgress.vue'
+import GoalMilestone from '~/components/scaffold/goal/GoalMilestone.vue'
+import GoalStatistics from '~/components/scaffold/goal/GoalStatistics.vue'
+import GoalTimeline from '~/components/scaffold/goal/GoalTimeline.vue'
+import GoalHistory from '~/components/scaffold/goal/GoalHistory.vue'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import moment from 'moment'
 
@@ -22,6 +31,10 @@ defineEmits<{
 }>()
 
 const progressInfo = computed(() => calculateGoalProgress(props.goal))
+const milestones = computed(() => calculateGoalMilestones(props.goal))
+const statistics = computed(() => calculateGoalStatistics(props.goal))
+const timeline = computed(() => getGoalTimeline(props.goal))
+const contributions = computed(() => props.goal.contributions || [])
 
 const formattedDate = computed(() => {
   if (!props.goal.target_date) return null
@@ -67,6 +80,7 @@ const iconClass = computed(() => {
         :remaining="progressInfo.remaining"
         :completed="progressInfo.isCompleted"
         :color="goal.color"
+        :days-remaining="progressInfo.daysRemaining"
       />
     </div>
 
@@ -108,29 +122,52 @@ const iconClass = computed(() => {
         <span class="text-sm font-extrabold">Selamat! Target Tersebut Telah Tercapai 🎉</span>
         <span class="text-xs text-emerald-600 font-medium">Anda telah memenuhi seluruh jumlah target tabungan ini.</span>
       </div>
+    </div>
 
-      <!-- Secondary Edit and Delete Actions -->
-      <div class="grid grid-cols-2 gap-3 pt-2">
-        <BaseButton
-          variant="secondary"
-          size="md"
-          :disabled="loading"
-          @click="$emit('edit')"
-        >
-          <i class="fa-solid fa-pen-to-square mr-1"></i>
-          Edit Target
-        </BaseButton>
+    <!-- Goal Milestones (25%, 50%, 75%, 100%) -->
+    <GoalMilestone
+      :milestones="milestones"
+      :color="goal.color"
+    />
 
-        <BaseButton
-          variant="danger"
-          size="md"
-          :disabled="loading"
-          @click="$emit('delete')"
-        >
-          <i class="fa-solid fa-trash-can mr-1"></i>
-          Hapus Target
-        </BaseButton>
-      </div>
+    <!-- Goal Statistics -->
+    <GoalStatistics
+      :stats="statistics"
+    />
+
+    <!-- Goal Timeline -->
+    <GoalTimeline
+      :timeline="timeline"
+      :color="goal.color"
+    />
+
+    <!-- Goal Contribution History -->
+    <GoalHistory
+      :contributions="contributions"
+      :color="goal.color"
+    />
+
+    <!-- Secondary Edit and Delete Actions -->
+    <div class="grid grid-cols-2 gap-3 pt-2">
+      <BaseButton
+        variant="secondary"
+        size="md"
+        :disabled="loading"
+        @click="$emit('edit')"
+      >
+        <i class="fa-solid fa-pen-to-square mr-1"></i>
+        Edit Target
+      </BaseButton>
+
+      <BaseButton
+        variant="danger"
+        size="md"
+        :disabled="loading"
+        @click="$emit('delete')"
+      >
+        <i class="fa-solid fa-trash-can mr-1"></i>
+        Hapus Target
+      </BaseButton>
     </div>
 
     <!-- Informational Note -->

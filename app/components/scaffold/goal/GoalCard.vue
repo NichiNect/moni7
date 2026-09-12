@@ -48,6 +48,9 @@ const iconClass = computed(() => {
           <span v-if="formattedDate" class="text-[10px] text-slate-400 font-medium flex items-center gap-1 mt-0.5">
             <i class="fa-regular fa-calendar text-[9px]"></i>
             Target: {{ formattedDate }}
+            <span v-if="progressInfo.daysRemaining !== null && !progressInfo.isCompleted" class="text-slate-500 font-semibold ml-0.5">
+              ({{ progressInfo.daysRemaining }} hr)
+            </span>
           </span>
           <span v-else class="text-[10px] text-slate-400 font-medium mt-0.5">
             Tanpa tenggat waktu

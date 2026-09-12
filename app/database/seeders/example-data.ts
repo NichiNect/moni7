@@ -281,7 +281,21 @@ export async function seedExampleData(db: IDBDatabase, userId: number): Promise<
       icon: 'fa-shield-halved',
       color: '#10b981',
       completed: false,
-      created_at: now,
+      contributions: [
+        {
+          id: `contrib_demo_1`,
+          amount: 8000000,
+          date: moment().subtract(10, 'days').valueOf(),
+          note: 'Tabungan awal bulan & dividen'
+        },
+        {
+          id: `contrib_demo_2`,
+          amount: 10000000,
+          date: moment().subtract(35, 'days').valueOf(),
+          note: 'Bonus tengah tahun'
+        }
+      ],
+      created_at: moment().subtract(40, 'days').valueOf(),
       updated_at: now
     },
     {
@@ -293,7 +307,21 @@ export async function seedExampleData(db: IDBDatabase, userId: number): Promise<
       icon: 'fa-plane',
       color: '#3b82f6',
       completed: false,
-      created_at: now,
+      contributions: [
+        {
+          id: `contrib_demo_3`,
+          amount: 4500000,
+          date: moment().subtract(5, 'days').valueOf(),
+          note: 'Hasil jualan barang bekas'
+        },
+        {
+          id: `contrib_demo_4`,
+          amount: 8000000,
+          date: moment().subtract(20, 'days').valueOf(),
+          note: 'Gaji pokok disisihkan'
+        }
+      ],
+      created_at: moment().subtract(25, 'days').valueOf(),
       updated_at: now
     }
   ]
@@ -319,8 +347,9 @@ export async function seedExampleData(db: IDBDatabase, userId: number): Promise<
       total_amount: 12000000,
       paid_amount: 8000000,
       remaining_amount: 4000000,
+      loan_date: moment().subtract(1, 'month').valueOf(),
       due_date: moment().add(2, 'months').valueOf(),
-      status: 'partially_paid',
+      status: 'active',
       description: 'Sisa 2 kali pembayaran',
       created_at: now,
       updated_at: now
@@ -332,8 +361,9 @@ export async function seedExampleData(db: IDBDatabase, userId: number): Promise<
       total_amount: 1500000,
       paid_amount: 500000,
       remaining_amount: 1000000,
+      loan_date: moment().subtract(15, 'days').valueOf(),
       due_date: moment().add(1, 'month').valueOf(),
-      status: 'partially_paid',
+      status: 'active',
       description: 'Pinjaman keperluan mendesak',
       created_at: now,
       updated_at: now

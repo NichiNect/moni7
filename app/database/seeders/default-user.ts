@@ -2,7 +2,7 @@ import type { UserInterface } from '@/models/user.model'
 import { STORES } from '@/config/database.config'
 
 export const DEFAULT_USER_DATA: Omit<UserInterface, 'id'> = {
-  name: 'Yogi',
+  name: 'Guest',
   created_at: Date.now(),
   updated_at: Date.now()
 }

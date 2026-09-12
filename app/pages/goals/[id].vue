@@ -74,12 +74,12 @@ const handleBack = () => {
 }
 
 // 1. Add Contribution
-const handleAddContribution = async (amount: number) => {
+const handleAddContribution = async (data: { amount: number; note?: string }) => {
   if (!goal.value?.id) return
 
   actionLoading.value = true
   try {
-    goal.value = await addGoalContribution(goal.value.id, amount)
+    goal.value = await addGoalContribution(goal.value.id, data.amount, data.note)
     showToast('Kontribusi berhasil ditambahkan! 💰', 'success')
     showContributionDialog.value = false
   } catch (err: unknown) {

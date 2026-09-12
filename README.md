@@ -130,6 +130,50 @@ Project documentation can be found inside
 
 ---
 
+## Development Setup
+
+### 1. Install Dependencies
+
+```bash
+yarn install
+```
+
+### 2. Run Development Server
+
+```bash
+yarn dev
+```
+
+Aplikasi dapat diakses melalui browser di `http://localhost:3000`.
+
+---
+
+## Development Seeder (Data Contoh)
+
+Karena Moni7 menggunakan browser native **IndexedDB** sebagai media penyimpanan offline, data seeder disuntikkan langsung di sisi peramban klien.
+
+Terdapat dua cara untuk mengisi data contoh (*dummy accounts, transactions, goals, loans*):
+
+### Opsi 1: Lewat Parameter URL di Browser (Paling Cepat)
+Saat server dev aktif, cukup buka URL berikut di browser Anda:
+```
+http://localhost:3000/?seed=example
+```
+Aplikasi akan otomatis menginisialisasi IndexedDB dan menyuntikkan seluruh set data demo lengkap beserta notifikasi konfirmasi.
+
+### Opsi 2: Menggunakan Skrip CLI Runner
+Jalankan skrip helper di terminal:
+```bash
+node scripts/seed-example.mjs
+```
+atau:
+```bash
+yarn seed:example
+```
+Skrip ini akan otomatis membuka browser ke URL seeder di atas.
+
+---
+
 ## License
 
-MIT
+MIT

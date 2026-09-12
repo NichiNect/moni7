@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   (e: 'update:show', val: boolean): void
-  (e: 'submit', amount: number): void
+  (e: 'submit', data: { amount: number; note?: string }): void
 }>()
 
 const amount = ref(0)
@@ -27,7 +27,7 @@ const note = ref('')
 const errorMsg = ref('')
 
 const progressInfo = computed(() => {
-  if (!props.goal) return { percentage: 0, remaining: 0, isCompleted: false }
+  if (!props.goal) return { percentage: 0, remaining: 0, isCompleted: false, daysRemaining: null }
   return calculateGoalProgress(props.goal)
 })
 
@@ -74,7 +74,7 @@ function validate(): boolean {
 
 function handleSubmit() {
   if (!validate()) return
-  emit('submit', amount.value)
+  emit('submit', { amount: amount.value, note: note.value })
 }
 </script>
 

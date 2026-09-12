@@ -8,11 +8,13 @@ interface Props {
   remaining: number
   completed?: boolean
   color?: string
+  daysRemaining?: number | null
 }
 
 withDefaults(defineProps<Props>(), {
   completed: false,
-  color: '#3b82f6'
+  color: '#3b82f6',
+  daysRemaining: null
 })
 </script>
 
@@ -28,6 +30,13 @@ withDefaults(defineProps<Props>(), {
         >
           <i class="fa-solid fa-circle-check"></i>
           Selesai
+        </span>
+        <span
+          v-else-if="daysRemaining !== null"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200"
+        >
+          <i class="fa-regular fa-clock text-[9px]"></i>
+          {{ daysRemaining }} hari lagi
         </span>
       </div>
       <span
