@@ -9,15 +9,17 @@ import {
   exportCategoriesToCsv,
   exportGoalsToCsv,
   exportLoansToCsv,
-  importTransactionsFromCsv,
-  downloadCsvFile
+  executeTransactionImport,
+  downloadCsvFile,
+  type CsvParsedRow,
+  type ExportPeriod
 } from '@/services/csv.service'
-import SettingGroup from '~/components/scaffold/settings/SettingGroup.vue'
-import SettingItem from '~/components/scaffold/settings/SettingItem.vue'
-import ImportCsvDialog from '~/components/scaffold/settings/ImportCsvDialog.vue'
-import ExportCsvDialog from '~/components/scaffold/settings/ExportCsvDialog.vue'
-import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
-import BaseBottomSheet from '~/components/base/navigation/BaseBottomSheet.vue'
+import SettingGroup from '@/components/scaffold/settings/SettingGroup.vue'
+import SettingItem from '@/components/scaffold/settings/SettingItem.vue'
+import ImportCsvDialog from '@/components/scaffold/settings/ImportCsvDialog.vue'
+import ExportCsvDialog from '@/components/scaffold/settings/ExportCsvDialog.vue'
+import BaseDialog from '@/components/base/feedback/BaseDialog.vue'
+import BaseBottomSheet from '@/components/base/navigation/BaseBottomSheet.vue'
 import { usePwaInstall } from '@/composables/usePwaInstall'
 
 const { activeUser, refreshActiveUser } = useActiveUser()
@@ -44,7 +46,7 @@ onMounted(() => {
 })
 
 // 1. Import CSV Handler
-const handleImportCsv = async (csvContent: string) => {
+const handleConfirmImportCsv = async (validRows: CsvParsedRow[]) => {
   if (!activeUser.value?.id) {
     showToast('User tidak ditemukan', 'error')
     return
@@ -52,95 +54,80 @@ const handleImportCsv = async (csvContent: string) => {
 
   loadingAction.value = true
   try {
-    const result = await importTransactionsFromCsv(activeUser.value.id, csvContent)
+    const result = await executeTransactionImport(activeUser.value.id, validRows)
     showImportDialog.value = false
 
     if (result.importedCount > 0) {
       showToast(`Berhasil mengimpor ${result.importedCount} transaksi! 📥`, 'success')
     }
 
-    if (result.errors.length > 0) {
+    if (result.duplicateCount > 0 || result.skippedCount > 0) {
       globalThis.setTimeout(() => {
-        showToast(`${result.skippedCount} baris dilewati karena format tidak sesuai`, 'info')
-      }, 1500)
+        showToast(
+          `${result.duplicateCount} duplikat dilewati, ${result.failedCount} gagal`,
+          'info'
+        )
+      }, 1200)
     }
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Gagal mengimpor file CSV'
+    const msg = err instanceof Error ? err.message : 'Gagal mengimpor transaksi'
     showToast(msg, 'error')
   } finally {
     loadingAction.value = false
   }
 }
 
-// 2. Export CSV Handlers
-const handleExportModule = async (moduleKey: 'transactions' | 'accounts' | 'categories' | 'goals' | 'loans') => {
+// 2. Unified Export Selected Modules Handler
+const handleExportSelected = async (payload: {
+  modules: Array<'transactions' | 'accounts' | 'categories' | 'goals' | 'loans'>
+  period: ExportPeriod
+  startDate?: string
+  endDate?: string
+}) => {
   if (!activeUser.value?.id) return
+  if (payload.modules.length === 0) return
 
   loadingAction.value = true
   try {
-    const dateStr = new Date().toISOString().slice(0, 10)
-    let content = ''
-    let filename = ''
-
-    switch (moduleKey) {
-      case 'transactions':
-        content = await exportTransactionsToCsv(activeUser.value.id)
-        filename = `Transactions-${dateStr}.csv`
-        break
-      case 'accounts':
-        content = await exportAccountsToCsv(activeUser.value.id)
-        filename = `Accounts-${dateStr}.csv`
-        break
-      case 'categories':
-        content = await exportCategoriesToCsv(activeUser.value.id)
-        filename = `Categories-${dateStr}.csv`
-        break
-      case 'goals':
-        content = await exportGoalsToCsv(activeUser.value.id)
-        filename = `Goals-${dateStr}.csv`
-        break
-      case 'loans':
-        content = await exportLoansToCsv(activeUser.value.id)
-        filename = `Loans-${dateStr}.csv`
-        break
-    }
-
-    downloadCsvFile(filename, content)
-    showToast(`File ${filename} berhasil diunduh! 📤`, 'success')
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Gagal mengekspor data'
-    showToast(msg, 'error')
-  } finally {
-    loadingAction.value = false
-  }
-}
-
-const handleExportAll = async () => {
-  if (!activeUser.value?.id) return
-
-  loadingAction.value = true
-  try {
-    const dateStr = new Date().toISOString().slice(0, 10)
     const userId = activeUser.value.id
+    const userName = activeUser.value.name
 
-    const [txCsv, accCsv, catCsv, goalCsv, loanCsv] = await Promise.all([
-      exportTransactionsToCsv(userId),
-      exportAccountsToCsv(userId),
-      exportCategoriesToCsv(userId),
-      exportGoalsToCsv(userId),
-      exportLoansToCsv(userId)
-    ])
+    const tasks: Promise<{ content: string; filename: string }>[] = []
 
-    downloadCsvFile(`Transactions-${dateStr}.csv`, txCsv)
-    downloadCsvFile(`Accounts-${dateStr}.csv`, accCsv)
-    downloadCsvFile(`Categories-${dateStr}.csv`, catCsv)
-    downloadCsvFile(`Goals-${dateStr}.csv`, goalCsv)
-    downloadCsvFile(`Loans-${dateStr}.csv`, loanCsv)
+    for (const mod of payload.modules) {
+      if (mod === 'transactions') {
+        tasks.push(
+          exportTransactionsToCsv(userId, {
+            period: payload.period,
+            startDate: payload.startDate,
+            endDate: payload.endDate,
+            userName
+          })
+        )
+      } else if (mod === 'accounts') {
+        tasks.push(exportAccountsToCsv(userId, { userName }))
+      } else if (mod === 'categories') {
+        tasks.push(exportCategoriesToCsv(userId, { userName }))
+      } else if (mod === 'goals') {
+        tasks.push(exportGoalsToCsv(userId, { userName }))
+      } else if (mod === 'loans') {
+        tasks.push(exportLoansToCsv(userId, { userName }))
+      }
+    }
+
+    const results = await Promise.all(tasks)
+    for (const res of results) {
+      downloadCsvFile(res.filename, res.content)
+    }
 
     showExportDialog.value = false
-    showToast('Seluruh modul data berhasil diekspor ke CSV! 📦', 'success')
+    const firstResult = results[0]
+    const toastMessage = results.length === 1 && firstResult
+      ? `File ${firstResult.filename} berhasil diunduh! 📤`
+      : `${results.length} file CSV modul berhasil diunduh! 📦`
+    showToast(toastMessage, 'success')
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Gagal mengekspor seluruh data'
+    const msg = err instanceof Error ? err.message : 'Gagal mengekspor data CSV'
     showToast(msg, 'error')
   } finally {
     loadingAction.value = false
@@ -209,7 +196,6 @@ const handleResetDatabase = async () => {
         icon="fa-users"
         icon-color="text-indigo-500"
         to="/profile/users"
-        @click="() => navigateTo('/profile/users')"
       />
 
       <SettingItem
@@ -218,7 +204,6 @@ const handleResetDatabase = async () => {
         icon="fa-wallet"
         icon-color="text-emerald-500"
         to="/profile/settings/accounts"
-        @click="() => navigateTo('/profile/settings/accounts')"
       />
 
       <SettingItem
@@ -227,7 +212,6 @@ const handleResetDatabase = async () => {
         icon="fa-tags"
         icon-color="text-amber-500"
         to="/profile/settings/categories"
-        @click="() => navigateTo('/profile/settings/categories')"
       />
     </SettingGroup>
 
@@ -301,16 +285,16 @@ const handleResetDatabase = async () => {
     <!-- 1. Import CSV BottomSheet -->
     <ImportCsvDialog
       v-model:show="showImportDialog"
+      :user-id="activeUser?.id"
       :loading="loadingAction"
-      @import="handleImportCsv"
+      @import-confirmed="handleConfirmImportCsv"
     />
 
     <!-- 2. Export CSV BottomSheet -->
     <ExportCsvDialog
       v-model:show="showExportDialog"
       :loading="loadingAction"
-      @export-module="handleExportModule"
-      @export-all="handleExportAll"
+      @export-selected="handleExportSelected"
     />
 
     <!-- 3. Restore Default Data (Seeder) Confirmation Dialog -->

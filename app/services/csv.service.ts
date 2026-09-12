@@ -4,70 +4,107 @@ import { getCategories } from './category.service'
 import { getGoals } from './goal.service'
 import { getLoans } from './loan.service'
 import type { CategoryType } from '@/models/category.model'
+import { escapeCsvField, parseCsvLine, downloadCsvFile } from '@/helpers/csv.helper'
 import moment from 'moment'
 
+export { downloadCsvFile }
+
+export type CsvExportPeriod = '1_month' | '3_months' | 'all' | 'custom'
+export type ExportPeriod = CsvExportPeriod
+
+export interface CsvExportOptions {
+  period?: CsvExportPeriod
+  startDate?: number | string
+  endDate?: number | string
+  userName?: string
+}
+
+export interface CsvParsedRow {
+  rowNumber: number
+  dateStr: string
+  timestamp: number
+  type: CategoryType
+  categoryName: string
+  accountName: string
+  amount: number
+  description: string
+  isValid: boolean
+  isDuplicate: boolean
+  errorMessage?: string
+}
+
+export interface CsvPreviewResult {
+  totalRows: number
+  validRows: number
+  invalidRows: number
+  duplicateRows: number
+  previewRows: CsvParsedRow[] // Max 20 rows
+  allParsedRows: CsvParsedRow[]
+  errors: Array<{ row: number; field: string; message: string }>
+}
+
+export interface CsvImportSummary {
+  importedCount: number
+  skippedCount: number
+  duplicateCount: number
+  failedCount: number
+  errors: string[]
+}
+
 /**
- * Escapes CSV field values. Wraps strings containing commas, quotes, or newlines in double quotes.
+ * Filter transactions by period or date range.
  */
-function escapeCsvField(val: string | number | boolean | undefined | null): string {
-  if (val === null || val === undefined) return ''
-  const str = String(val)
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-    return `"${str.replace(/"/g, '""')}"`
+function filterTransactionsByPeriod(
+  transactions: Awaited<ReturnType<typeof getTransactions>>,
+  options?: CsvExportOptions
+) {
+  if (!options || !options.period || options.period === 'all') {
+    return transactions
   }
-  return str
-}
 
-/**
- * Parses a single CSV line handling quotes and commas.
- */
-function parseCsvLine(line: string): string[] {
-  const result: string[] = []
-  let cur = ''
-  let inQuotes = false
-
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]
-    if (char === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"'
-        i++
-      } else {
-        inQuotes = !inQuotes
-      }
-    } else if (char === ',' && !inQuotes) {
-      result.push(cur.trim())
-      cur = ''
-    } else {
-      cur += char
-    }
+  const now = moment()
+  if (options.period === '1_month') {
+    const oneMonthAgo = now.clone().subtract(1, 'month').startOf('day').valueOf()
+    return transactions.filter((t) => t.transaction_date >= oneMonthAgo)
   }
-  result.push(cur.trim())
-  return result
+
+  if (options.period === '3_months') {
+    const threeMonthsAgo = now.clone().subtract(3, 'months').startOf('day').valueOf()
+    return transactions.filter((t) => t.transaction_date >= threeMonthsAgo)
+  }
+
+  if (options.period === 'custom') {
+    const startTs = options.startDate
+      ? typeof options.startDate === 'number'
+        ? options.startDate
+        : moment(options.startDate).startOf('day').valueOf()
+      : undefined
+    const endTs = options.endDate
+      ? typeof options.endDate === 'number'
+        ? options.endDate
+        : moment(options.endDate).endOf('day').valueOf()
+      : undefined
+
+    return transactions.filter((t) => {
+      if (startTs && t.transaction_date < startTs) return false
+      if (endTs && t.transaction_date > endTs) return false
+      return true
+    })
+  }
+
+  return transactions
 }
 
 /**
- * Browser helper to trigger CSV file download with UTF-8 BOM (`\uFEFF`) for Excel compatibility.
+ * Exports transactions for a user to CSV string with optional period filtering.
  */
-export function downloadCsvFile(filename: string, csvContent: string): void {
-  if (typeof window === 'undefined') return
-  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.setAttribute('href', url)
-  link.setAttribute('download', filename)
-  link.style.visibility = 'hidden'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
-}
+export async function exportTransactionsToCsv(
+  userId: number,
+  options?: CsvExportOptions
+): Promise<{ content: string; filename: string }> {
+  let transactions = await getTransactions(userId)
+  transactions = filterTransactionsByPeriod(transactions, options)
 
-/**
- * Exports all transactions for a user to CSV string.
- */
-export async function exportTransactionsToCsv(userId: number): Promise<string> {
-  const transactions = await getTransactions(userId)
   const accounts = await getAccounts(userId)
   const categories = await getCategories(userId)
 
@@ -101,13 +138,23 @@ export async function exportTransactionsToCsv(userId: number): Promise<string> {
     ])
   }
 
-  return rows.map((r) => r.join(',')).join('\n')
+  const userSlug = options?.userName ? `-${options.userName.toLowerCase().replace(/\s+/g, '_')}` : ''
+  const periodLabel = options?.period && options.period !== 'all' ? `-${options.period}` : ''
+  const filename = `Transactions${userSlug}${periodLabel}-${moment().format('YYYY-MM-DD')}.csv`
+
+  return {
+    content: rows.map((r) => r.join(',')).join('\n'),
+    filename
+  }
 }
 
 /**
- * Exports all user accounts to CSV string.
+ * Exports user accounts to CSV string.
  */
-export async function exportAccountsToCsv(userId: number): Promise<string> {
+export async function exportAccountsToCsv(
+  userId: number,
+  options?: { userName?: string }
+): Promise<{ content: string; filename: string }> {
   const accounts = await getAccounts(userId)
 
   const headers = ['ID', 'Nama Dompet', 'Saldo', 'Default', 'Tgl Dibuat']
@@ -124,13 +171,22 @@ export async function exportAccountsToCsv(userId: number): Promise<string> {
     ])
   }
 
-  return rows.map((r) => r.join(',')).join('\n')
+  const userSlug = options?.userName ? `-${options.userName.toLowerCase().replace(/\s+/g, '_')}` : ''
+  const filename = `Accounts${userSlug}-${moment().format('YYYY-MM-DD')}.csv`
+
+  return {
+    content: rows.map((r) => r.join(',')).join('\n'),
+    filename
+  }
 }
 
 /**
  * Exports all user categories to CSV string.
  */
-export async function exportCategoriesToCsv(userId: number): Promise<string> {
+export async function exportCategoriesToCsv(
+  userId: number,
+  options?: { userName?: string }
+): Promise<{ content: string; filename: string }> {
   const categories = await getCategories(userId)
 
   const headers = ['ID', 'Nama Kategori', 'Tipe', 'Ikon', 'Warna', 'Tgl Dibuat']
@@ -148,13 +204,22 @@ export async function exportCategoriesToCsv(userId: number): Promise<string> {
     ])
   }
 
-  return rows.map((r) => r.join(',')).join('\n')
+  const userSlug = options?.userName ? `-${options.userName.toLowerCase().replace(/\s+/g, '_')}` : ''
+  const filename = `Categories${userSlug}-${moment().format('YYYY-MM-DD')}.csv`
+
+  return {
+    content: rows.map((r) => r.join(',')).join('\n'),
+    filename
+  }
 }
 
 /**
  * Exports all user goals to CSV string.
  */
-export async function exportGoalsToCsv(userId: number): Promise<string> {
+export async function exportGoalsToCsv(
+  userId: number,
+  options?: { userName?: string }
+): Promise<{ content: string; filename: string }> {
   const goals = await getGoals(userId)
 
   const headers = ['ID', 'Nama Target', 'Target Amount', 'Terkumpul', 'Sisa', 'Status', 'Target Tanggal', 'Ikon', 'Warna']
@@ -178,16 +243,25 @@ export async function exportGoalsToCsv(userId: number): Promise<string> {
     ])
   }
 
-  return rows.map((r) => r.join(',')).join('\n')
+  const userSlug = options?.userName ? `-${options.userName.toLowerCase().replace(/\s+/g, '_')}` : ''
+  const filename = `Goals${userSlug}-${moment().format('YYYY-MM-DD')}.csv`
+
+  return {
+    content: rows.map((r) => r.join(',')).join('\n'),
+    filename
+  }
 }
 
 /**
- * Exports all user loans (Hutang Piutang) to CSV string.
+ * Exports all user loans to CSV string.
  */
-export async function exportLoansToCsv(userId: number): Promise<string> {
+export async function exportLoansToCsv(
+  userId: number,
+  options?: { userName?: string }
+): Promise<{ content: string; filename: string }> {
   const loans = await getLoans(userId)
 
-  const headers = ['ID', 'Tipe', 'Nama Kontak', 'Total Nominal', 'Sudah Dibayar', 'Sisa Sisa', 'Status', 'Tgl Transaksi', 'Jatuh Tempo', 'Keterangan']
+  const headers = ['ID', 'Tipe', 'Nama Kontak', 'Total Nominal', 'Sudah Dibayar', 'Sisa', 'Status', 'Tgl Transaksi', 'Jatuh Tempo', 'Keterangan']
   const rows: string[][] = [headers]
 
   for (const l of loans) {
@@ -210,100 +284,258 @@ export async function exportLoansToCsv(userId: number): Promise<string> {
     ])
   }
 
-  return rows.map((r) => r.join(',')).join('\n')
+  const userSlug = options?.userName ? `-${options.userName.toLowerCase().replace(/\s+/g, '_')}` : ''
+  const filename = `Loans${userSlug}-${moment().format('YYYY-MM-DD')}.csv`
+
+  return {
+    content: rows.map((r) => r.join(',')).join('\n'),
+    filename
+  }
 }
 
 /**
- * Imports transactions from CSV string into IndexedDB.
+ * Parses and validates CSV content for preview before executing import.
+ * Detects duplicates against existing user transactions.
  */
-export async function importTransactionsFromCsv(
+export async function parseAndValidateTransactionCsv(
   userId: number,
   csvContent: string
-): Promise<{ importedCount: number; skippedCount: number; errors: string[] }> {
+): Promise<CsvPreviewResult> {
   const lines = csvContent
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0)
 
   if (lines.length <= 1) {
-    return { importedCount: 0, skippedCount: 0, errors: ['File CSV kosong atau tidak memiliki data'] }
+    throw new Error('File CSV kosong atau tidak memiliki baris data')
   }
 
-  const accounts = await getAccounts(userId)
-  const categories = await getCategories(userId)
+  const [accounts, categories, existingTransactions] = await Promise.all([
+    getAccounts(userId),
+    getCategories(userId),
+    getTransactions(userId)
+  ])
 
   if (accounts.length === 0) {
-    return { importedCount: 0, skippedCount: 0, errors: ['Belum ada dompet/akun aktif. Harap buat dompet terlebih dahulu.'] }
+    throw new Error('Belum ada dompet/akun aktif. Harap buat dompet terlebih dahulu.')
   }
 
   if (categories.length === 0) {
-    return { importedCount: 0, skippedCount: 0, errors: ['Belum ada kategori aktif. Harap inisialisasi data default terlebih dahulu.'] }
+    throw new Error('Belum ada kategori aktif. Harap inisialisasi kategori terlebih dahulu.')
   }
 
   const defaultAccount = accounts.find((a) => a.is_default) || accounts[0]
-  const accountByName = new Map(accounts.map((a) => [a.name.toLowerCase(), a]))
-  const categoryByName = new Map(categories.map((c) => [c.name.toLowerCase(), c]))
+  const accountByName = new Map(accounts.map((a) => [a.name.toLowerCase().trim(), a]))
+  const categoryByName = new Map(categories.map((c) => [c.name.toLowerCase().trim(), c]))
   const defaultCategory = categories[0]
 
-  const errors: string[] = []
+  // Create a lookup set for duplicate detection: `date(YYYY-MM-DD)|type|amount|accountId|categoryId|description`
+  const existingTxSet = new Set(
+    existingTransactions.map((t) => {
+      const dateKey = moment(t.transaction_date).format('YYYY-MM-DD')
+      return `${dateKey}|${t.type}|${t.amount}|${t.account_id}|${t.category_id}|${(t.description || '').toLowerCase().trim()}`
+    })
+  )
+
+  const allParsedRows: CsvParsedRow[] = []
+  const errors: Array<{ row: number; field: string; message: string }> = []
+  let validCount = 0
+  let invalidCount = 0
+  let duplicateCount = 0
+
+  // Header is index 0, data starts at index 1
+  for (let i = 1; i < lines.length; i++) {
+    const rowNum = i + 1
+    const cols = parseCsvLine(lines[i])
+
+    if (cols.length < 5) {
+      invalidCount++
+      const msg = `Jumlah kolom kurang (hanya ${cols.length} dari minimal 5 kolom)`
+      errors.push({ row: rowNum, field: 'Kolom', message: msg })
+      allParsedRows.push({
+        rowNumber: rowNum,
+        dateStr: '',
+        timestamp: 0,
+        type: 'expense',
+        categoryName: '',
+        accountName: '',
+        amount: 0,
+        description: '',
+        isValid: false,
+        isDuplicate: false,
+        errorMessage: msg
+      })
+      continue
+    }
+
+    // Expected order: [ID, Tanggal, Tipe, Kategori, Dompet, Jumlah, Catatan]
+    const rawDate = cols[1] || ''
+    const rawType = (cols[2] || '').toLowerCase().trim()
+    const rawCategory = cols[3] || ''
+    const rawAccount = cols[4] || ''
+    const rawAmount = cols[5] || ''
+    const description = cols[6] || ''
+
+    // 1. Amount validation
+    const parsedAmount = Math.abs(parseInt(rawAmount.replace(/[^\d]/g, ''), 10))
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      invalidCount++
+      const msg = `Nominal "${rawAmount}" tidak valid atau kurang dari sama dengan 0`
+      errors.push({ row: rowNum, field: 'Jumlah', message: msg })
+      allParsedRows.push({
+        rowNumber: rowNum,
+        dateStr: rawDate,
+        timestamp: 0,
+        type: 'expense',
+        categoryName: rawCategory,
+        accountName: rawAccount,
+        amount: 0,
+        description,
+        isValid: false,
+        isDuplicate: false,
+        errorMessage: msg
+      })
+      continue
+    }
+
+    // 2. Type validation
+    const type: CategoryType = rawType === 'income' || rawType === 'pemasukan' ? 'income' : 'expense'
+
+    // 3. Date validation
+    const dateMoment = moment(rawDate)
+    const timestamp = dateMoment.isValid() ? dateMoment.valueOf() : Date.now()
+    const dateStr = dateMoment.isValid() ? dateMoment.format('YYYY-MM-DD HH:mm') : moment().format('YYYY-MM-DD HH:mm')
+
+    // 4. Category & Account resolve
+    const account = accountByName.get(rawAccount.toLowerCase().trim()) || defaultAccount
+    const category = categoryByName.get(rawCategory.toLowerCase().trim()) || defaultCategory
+
+    if (!account?.id || !category?.id) {
+      invalidCount++
+      const msg = 'Akun atau kategori tidak dapat dipetakan'
+      errors.push({ row: rowNum, field: 'Akun/Kategori', message: msg })
+      allParsedRows.push({
+        rowNumber: rowNum,
+        dateStr,
+        timestamp,
+        type,
+        categoryName: rawCategory || category?.name || '',
+        accountName: rawAccount || account?.name || '',
+        amount: parsedAmount,
+        description,
+        isValid: false,
+        isDuplicate: false,
+        errorMessage: msg
+      })
+      continue
+    }
+
+    // 5. Duplicate Check
+    const dateKey = moment(timestamp).format('YYYY-MM-DD')
+    const signature = `${dateKey}|${type}|${parsedAmount}|${account.id}|${category.id}|${description.toLowerCase().trim()}`
+    const isDuplicate = existingTxSet.has(signature)
+
+    if (isDuplicate) {
+      duplicateCount++
+    } else {
+      validCount++
+      // Add to set to avoid duplicating multiple times within the same CSV file
+      existingTxSet.add(signature)
+    }
+
+    allParsedRows.push({
+      rowNumber: rowNum,
+      dateStr,
+      timestamp,
+      type,
+      categoryName: category.name,
+      accountName: account.name,
+      amount: parsedAmount,
+      description,
+      isValid: true,
+      isDuplicate
+    })
+  }
+
+  return {
+    totalRows: lines.length - 1,
+    validRows: validCount,
+    invalidRows: invalidCount,
+    duplicateRows: duplicateCount,
+    previewRows: allParsedRows.slice(0, 20),
+    allParsedRows,
+    errors
+  }
+}
+
+/**
+ * Executes the transaction import into IndexedDB using the validated rows.
+ */
+export async function executeTransactionImport(
+  userId: number,
+  rowsToImport: CsvParsedRow[]
+): Promise<CsvImportSummary> {
+  const accounts = await getAccounts(userId)
+  const categories = await getCategories(userId)
+
+  const defaultAccount = accounts.find((a) => a.is_default) || accounts[0]
+  const accountByName = new Map(accounts.map((a) => [a.name.toLowerCase().trim(), a]))
+  const categoryByName = new Map(categories.map((c) => [c.name.toLowerCase().trim(), c]))
+  const defaultCategory = categories[0]
+
   let importedCount = 0
   let skippedCount = 0
+  let duplicateCount = 0
+  let failedCount = 0
+  const errors: string[] = []
 
-  // Header line is index 0
-  for (let i = 1; i < lines.length; i++) {
+  for (const row of rowsToImport) {
+    if (!row.isValid) {
+      skippedCount++
+      continue
+    }
+
+    if (row.isDuplicate) {
+      duplicateCount++
+      skippedCount++
+      continue
+    }
+
     try {
-      const cols = parseCsvLine(lines[i])
-      if (cols.length < 5) {
-        errors.push(`Baris ${i + 1}: Jumlah kolom kurang lengkap`)
+      const account = accountByName.get(row.accountName.toLowerCase().trim()) || defaultAccount
+      const category = categoryByName.get(row.categoryName.toLowerCase().trim()) || defaultCategory
+
+      if (!account?.id || !category?.id) {
         skippedCount++
+        failedCount++
+        errors.push(`Baris ${row.rowNumber}: Akun/Kategori tidak valid`)
         continue
       }
-
-      // Expected order: [ID, Tanggal, Tipe, Kategori, Dompet, Jumlah, Catatan]
-      const rawDate = cols[1]
-      const rawType = (cols[2] || '').toLowerCase()
-      const rawCategory = cols[3] || ''
-      const rawAccount = cols[4] || ''
-      const rawAmount = cols[5] || ''
-      const description = cols[6] || ''
-
-      const amount = Math.abs(parseInt(rawAmount.replace(/[^\d]/g, ''), 10))
-      if (isNaN(amount) || amount <= 0) {
-        errors.push(`Baris ${i + 1}: Nominal "${rawAmount}" tidak valid`)
-        skippedCount++
-        continue
-      }
-
-      const type: CategoryType = rawType === 'income' || rawType === 'pemasukan' ? 'income' : 'expense'
-      const account = accountByName.get(rawAccount.toLowerCase()) || defaultAccount
-      const category = categoryByName.get(rawCategory.toLowerCase()) || defaultCategory
-
-      if (!account.id || !category.id) {
-        errors.push(`Baris ${i + 1}: ID dompet atau kategori tidak valid`)
-        skippedCount++
-        continue
-      }
-
-      const dateMs = moment(rawDate).isValid() ? moment(rawDate).valueOf() : Date.parse(rawDate)
-      const transactionDate = isNaN(dateMs) ? Date.now() : dateMs
 
       await createTransaction({
         user_id: userId,
         account_id: account.id,
         category_id: category.id,
-        type,
-        amount,
-        description,
-        transaction_date: transactionDate
+        type: row.type,
+        amount: row.amount,
+        description: row.description,
+        transaction_date: row.timestamp || Date.now()
       })
 
       importedCount++
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengimpor'
-      errors.push(`Baris ${i + 1}: ${msg}`)
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan transaksi'
+      errors.push(`Baris ${row.rowNumber}: ${msg}`)
       skippedCount++
+      failedCount++
     }
   }
 
-  return { importedCount, skippedCount, errors }
+  return {
+    importedCount,
+    skippedCount,
+    duplicateCount,
+    failedCount,
+    errors
+  }
 }

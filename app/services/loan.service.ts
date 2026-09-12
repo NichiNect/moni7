@@ -210,3 +210,52 @@ export async function getLoans(
     return b.created_at - a.created_at
   })
 }
+
+export interface LoanSummaryData {
+  totalReceivable: number
+  receivableCount: number
+  totalDebt: number
+  debtCount: number
+  netBalance: number
+  overdueCount: number
+  activeCount: number
+}
+
+/**
+ * Computes debt & receivable summary for dashboard.
+ */
+export async function getLoanSummary(userId: number): Promise<LoanSummaryData> {
+  const loans = await getLoans(userId)
+  const activeLoans = loans.filter((l) => l.status !== 'paid')
+
+  let totalReceivable = 0
+  let receivableCount = 0
+  let totalDebt = 0
+  let debtCount = 0
+  let overdueCount = 0
+
+  for (const l of activeLoans) {
+    if (l.type === 'receivable') {
+      totalReceivable += l.remaining_amount
+      receivableCount++
+    } else {
+      totalDebt += l.remaining_amount
+      debtCount++
+    }
+
+    if (l.status === 'overdue') {
+      overdueCount++
+    }
+  }
+
+  return {
+    totalReceivable,
+    receivableCount,
+    totalDebt,
+    debtCount,
+    netBalance: totalReceivable - totalDebt,
+    overdueCount,
+    activeCount: activeLoans.length
+  }
+}
+

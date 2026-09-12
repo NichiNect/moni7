@@ -6,15 +6,17 @@ import { getTotalBalance, getAccounts } from '@/services/account.service'
 import { getTransactions, getMonthlyComparison } from '@/services/transaction.service'
 import type { MonthlyComparisonData } from '@/services/transaction.service'
 import { getCategories } from '@/services/category.service'
+import { getLoanSummary, type LoanSummaryData } from '@/services/loan.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
 import { useDataEvents } from '@/composables/useDataEvents'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import DashboardBalanceCard from '~/components/scaffold/dashboard/DashboardBalanceCard.vue'
-import DashboardIncomeCard from '~/components/scaffold/dashboard/DashboardIncomeCard.vue'
-import DashboardExpenseCard from '~/components/scaffold/dashboard/DashboardExpenseCard.vue'
-import DashboardComparisonCard from '~/components/scaffold/dashboard/DashboardComparisonCard.vue'
-import DashboardRecentTransactions from '~/components/scaffold/dashboard/DashboardRecentTransactions.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import DashboardBalanceCard from '@/components/scaffold/dashboard/DashboardBalanceCard.vue'
+import DashboardIncomeCard from '@/components/scaffold/dashboard/DashboardIncomeCard.vue'
+import DashboardExpenseCard from '@/components/scaffold/dashboard/DashboardExpenseCard.vue'
+import DashboardComparisonCard from '@/components/scaffold/dashboard/DashboardComparisonCard.vue'
+import DashboardLoanSummaryCard from '@/components/scaffold/dashboard/DashboardLoanSummaryCard.vue'
+import DashboardRecentTransactions from '@/components/scaffold/dashboard/DashboardRecentTransactions.vue'
 
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()
@@ -35,6 +37,15 @@ const monthlyComparison = ref<MonthlyComparisonData>({
   expenseDiff: 0,
   expenseDiffPercentage: 0
 })
+const loanSummary = ref<LoanSummaryData>({
+  totalReceivable: 0,
+  receivableCount: 0,
+  totalDebt: 0,
+  debtCount: 0,
+  netBalance: 0,
+  overdueCount: 0,
+  activeCount: 0
+})
 const loading = ref(true)
 
 const loadDashboardData = async () => {
@@ -49,13 +60,15 @@ const loadDashboardData = async () => {
       catList,
       totalBal,
       recentTxList,
-      comparisonData
+      comparisonData,
+      loanSum
     ] = await Promise.all([
       getAccounts(userId),
       getCategories(userId),
       getTotalBalance(userId),
       getTransactions(userId, { limit: 8 }),
-      getMonthlyComparison(userId)
+      getMonthlyComparison(userId),
+      getLoanSummary(userId)
     ])
 
     accounts.value = accList
@@ -63,6 +76,7 @@ const loadDashboardData = async () => {
     totalBalance.value = totalBal
     recentTransactions.value = recentTxList
     monthlyComparison.value = comparisonData
+    loanSummary.value = loanSum
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal memuat data dashboard'
     showToast(msg, 'error')
@@ -127,7 +141,12 @@ const handleCreateTransaction = () => {
         :comparison="monthlyComparison"
       />
 
-      <!-- 5. Recent Transactions (Up to 8 items) -->
+      <!-- 5. Loan Summary Card (Hutang & Piutang) -->
+      <DashboardLoanSummaryCard
+        :summary="loanSummary"
+      />
+
+      <!-- 6. Recent Transactions (Up to 8 items) -->
       <DashboardRecentTransactions
         :transactions="recentTransactions"
         :categories="categories"
