@@ -32,8 +32,11 @@ export async function seedExampleData(db: IDBDatabase, userId: number): Promise<
   })
 
   const getCatId = (name: string, fallbackType: 'income' | 'expense') => {
-    const found = categories.find((c) => c.name.toLowerCase() === name.toLowerCase())
-    if (found?.id) return found.id
+    const q = name.toLowerCase()
+    const exact = categories.find((c) => c.name.toLowerCase() === q)
+    if (exact?.id) return exact.id
+    const partial = categories.find((c) => c.name.toLowerCase().includes(q))
+    if (partial?.id) return partial.id
     const fallback = categories.find((c) => c.type === fallbackType)
     return fallback?.id ?? 1
   }
@@ -167,7 +170,7 @@ export async function seedExampleData(db: IDBDatabase, userId: number): Promise<
     {
       user_id: userId,
       account_id: secondaryAccId,
-      category_id: getCatId('Transportasi', 'expense'),
+      category_id: getCatId('Bensin & BBM', 'expense'),
       type: 'expense',
       amount: 150000,
       description: 'Bensin & Saldo Kartu Tol',
@@ -178,7 +181,18 @@ export async function seedExampleData(db: IDBDatabase, userId: number): Promise<
     {
       user_id: userId,
       account_id: secondaryAccId,
-      category_id: getCatId('Minuman', 'expense'),
+      category_id: getCatId('Ojek & Taksi Online', 'expense'),
+      type: 'expense',
+      amount: 35000,
+      description: 'Ojol Berangkat ke Kantor',
+      transaction_date: currentMonth.clone().date(7).hour(8).valueOf(),
+      created_at: now,
+      updated_at: now
+    },
+    {
+      user_id: userId,
+      account_id: secondaryAccId,
+      category_id: getCatId('Camilan & Kopi', 'expense'),
       type: 'expense',
       amount: 45000,
       description: 'Kopi Susu Gula Aren',

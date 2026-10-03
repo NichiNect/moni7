@@ -9,6 +9,7 @@ export interface CategoryInterface {
   name: string
   icon: string
   color: string
+  parent_id?: number | null
   created_at: number
   updated_at: number
 }
@@ -19,7 +20,8 @@ export const CATEGORY_STORE_META = {
   autoIncrement: true,
   indexes: [
     { name: 'user_id', keyPath: 'user_id', options: { unique: false } },
-    { name: 'type', keyPath: 'type', options: { unique: false } }
+    { name: 'type', keyPath: 'type', options: { unique: false } },
+    { name: 'parent_id', keyPath: 'parent_id', options: { unique: false } }
   ]
 } as const
 

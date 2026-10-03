@@ -14,7 +14,7 @@ import CategorySelectBottomSheet from '~/components/scaffold/category/CategorySe
 const categoryOptions = computed<IconSelectOption[]>(() => {
   return availableCategories.value.map((cat) => ({
     label: cat.name,
-    value: cat.id!,
+    value: cat.id ?? 0,
     icon: cat.icon,
     color: cat.color,
     sublabel: cat.type === 'income' ? 'Pemasukan' : 'Pengeluaran'
@@ -25,7 +25,7 @@ const categoryOptions = computed<IconSelectOption[]>(() => {
 const accountOptions = computed<IconSelectOption[]>(() => {
   return props.accounts.map((acc) => ({
     label: acc.name,
-    value: acc.id!,
+    value: acc.id ?? 0,
     icon: acc.icon,
     color: acc.color,
     sublabel: `Saldo: ${formatCurrency(acc.balance)}`
@@ -68,7 +68,7 @@ const type = ref<CategoryType>(
   props.fixedType || props.initialData.type || 'expense'
 )
 const accountId = ref<number>(
-  props.initialData.account_id || (props.accounts.length > 0 ? props.accounts[0].id! : 0)
+  props.initialData.account_id || (props.accounts[0]?.id ?? 0)
 )
 const categoryId = ref<number>(
   props.initialData.category_id || 0
@@ -103,19 +103,30 @@ const availableCategories = computed(() => {
 watch(availableCategories, (newCategories) => {
   const currentValid = newCategories.some((cat) => cat.id === categoryId.value)
   if (!currentValid && newCategories.length > 0) {
-    categoryId.value = newCategories[0].id!
+    const first = newCategories[0]
+    if (first && typeof first.id === 'number') {
+      categoryId.value = first.id
+    }
   }
 }, { immediate: true })
 
 watch(type, () => {
   if (availableCategories.value.length > 0) {
-    categoryId.value = availableCategories.value[0].id!
+    const first = availableCategories.value[0]
+    if (first && typeof first.id === 'number') {
+      categoryId.value = first.id
+    }
   }
 })
 
 // Currently selected category object
 const selectedCategory = computed(() => {
   return props.categories.find((c) => c.id === categoryId.value) || null
+})
+
+const selectedCategoryParent = computed(() => {
+  if (!selectedCategory.value?.parent_id) return null
+  return props.categories.find((c) => c.id === selectedCategory.value?.parent_id) || null
 })
 
 const handleSubmit = () => {
@@ -216,7 +227,12 @@ const handleSubmit = () => {
               <i :class="`fa-solid ${selectedCategory.icon}`"></i>
             </div>
             <div class="flex flex-col min-w-0">
-              <span class="text-sm font-bold text-slate-800 truncate">{{ selectedCategory.name }}</span>
+              <div class="flex items-center gap-1.5 truncate">
+                <span v-if="selectedCategoryParent" class="text-xs font-semibold text-slate-400 truncate">
+                  {{ selectedCategoryParent.name }} &rsaquo;
+                </span>
+                <span class="text-sm font-bold text-slate-800 truncate">{{ selectedCategory.name }}</span>
+              </div>
               <span class="text-[11px] font-semibold text-slate-400 truncate">
                 {{ selectedCategory.type === 'income' ? 'Pemasukan' : 'Pengeluaran' }}
               </span>

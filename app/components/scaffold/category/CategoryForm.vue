@@ -1,27 +1,35 @@
 <script setup lang="ts">
+import { ref, watch, computed } from 'vue'
 import BaseInput from '~/components/base/input/BaseInput.vue'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import CategoryIconPicker from '~/components/scaffold/category/CategoryIconPicker.vue'
 import CategoryColorPicker from '~/components/scaffold/category/CategoryColorPicker.vue'
 import CategoryTypeBadge from '~/components/scaffold/category/CategoryTypeBadge.vue'
 import { CATEGORY_FORM_DEFAULTS } from '@/constants/category.constants'
-import type { CategoryType } from '@/models/category.model'
+import type { CategoryInterface, CategoryType } from '@/models/category.model'
 
 export interface CategoryFormData {
   name: string
   type: CategoryType
   icon: string
   color: string
+  parent_id?: number | null
 }
 
 const props = withDefaults(defineProps<{
   initialData?: Partial<CategoryFormData>
+  parentCategories?: CategoryInterface[]
   submitText?: string
   loading?: boolean
+  currentCategoryId?: number
+  hasChildren?: boolean
 }>(), {
   initialData: () => ({}),
+  parentCategories: () => [],
   submitText: 'Simpan Kategori',
-  loading: false
+  loading: false,
+  currentCategoryId: undefined,
+  hasChildren: false
 })
 
 const emit = defineEmits<{
@@ -32,6 +40,7 @@ const name = ref(props.initialData.name ?? CATEGORY_FORM_DEFAULTS.name)
 const type = ref<CategoryType>(props.initialData.type ?? CATEGORY_FORM_DEFAULTS.type)
 const icon = ref(props.initialData.icon ?? CATEGORY_FORM_DEFAULTS.icon)
 const color = ref(props.initialData.color ?? CATEGORY_FORM_DEFAULTS.color)
+const parentId = ref<number | null>(props.initialData.parent_id ?? null)
 const error = ref('')
 
 watch(() => props.initialData, (newVal) => {
@@ -39,7 +48,43 @@ watch(() => props.initialData, (newVal) => {
   if (newVal.type !== undefined) type.value = newVal.type
   if (newVal.icon !== undefined) icon.value = newVal.icon
   if (newVal.color !== undefined) color.value = newVal.color
+  if (newVal.parent_id !== undefined) parentId.value = newVal.parent_id ?? null
 }, { deep: true })
+
+// Only show parent candidates matching current type and not self
+const availableParents = computed(() => {
+  return props.parentCategories.filter((p) => {
+    if (p.type !== type.value) return false
+    if (props.currentCategoryId && p.id === props.currentCategoryId) return false
+    // A parent candidate cannot itself be a subcategory (enforcing 2-level max)
+    if (p.parent_id) return false
+    return true
+  })
+})
+
+// If user switches category type, reset parent if invalid
+watch(type, (newType) => {
+  if (parentId.value) {
+    const parent = props.parentCategories.find((p) => p.id === parentId.value)
+    if (parent && parent.type !== newType) {
+      parentId.value = null
+    }
+  }
+})
+
+const inheritFromParent = () => {
+  if (!parentId.value) return
+  const parent = props.parentCategories.find((p) => p.id === parentId.value)
+  if (parent) {
+    icon.value = parent.icon
+    color.value = parent.color
+  }
+}
+
+const parentObj = computed(() => {
+  if (!parentId.value) return null
+  return props.parentCategories.find((p) => p.id === parentId.value) || null
+})
 
 const handleSubmit = () => {
   const trimmedName = name.value.trim()
@@ -57,7 +102,8 @@ const handleSubmit = () => {
     name: trimmedName,
     type: type.value,
     icon: icon.value,
-    color: color.value
+    color: color.value,
+    parent_id: parentId.value
   })
 }
 </script>
@@ -99,6 +145,46 @@ const handleSubmit = () => {
       required
     />
 
+    <!-- Parent Category Selector -->
+    <div v-if="!hasChildren" class="flex flex-col gap-1.5">
+      <label class="text-xs font-bold text-slate-400 uppercase tracking-wider select-none">
+        Kategori Induk <span class="text-slate-400 font-normal lowercase">(opsional)</span>
+      </label>
+      <select
+        v-model="parentId"
+        class="w-full border border-slate-100 hover:border-slate-200 focus:border-brand-500 focus:ring-brand-100 focus:ring-2 p-3.5 rounded-2xl text-sm font-semibold text-slate-700 bg-slate-50/50 hover:bg-slate-100/30 transition-all focus:outline-none focus:bg-white cursor-pointer"
+      >
+        <option :value="null">-- Kategori Utama (Tanpa Induk) --</option>
+        <option
+          v-for="parent in availableParents"
+          :key="parent.id"
+          :value="parent.id"
+        >
+          📁 {{ parent.name }}
+        </option>
+      </select>
+      <div v-if="parentId" class="flex items-center justify-between mt-1 px-1">
+        <span class="text-[11px] text-slate-400">
+          Akan menjadi sub-kategori dari <strong>{{ parentObj?.name }}</strong>
+        </span>
+        <button
+          type="button"
+          class="text-[11px] text-brand-600 font-semibold hover:underline"
+          @click="inheritFromParent"
+        >
+          Samakan Icon & Warna
+        </button>
+      </div>
+    </div>
+
+    <div
+      v-else
+      class="p-3 bg-amber-50 rounded-2xl border border-amber-200/60 text-xs text-amber-700 flex items-center gap-2"
+    >
+      <i class="fa-solid fa-circle-info text-sm"></i>
+      <span>Kategori ini memiliki sub-kategori aktif, sehingga berstatus sebagai Kategori Utama.</span>
+    </div>
+
     <!-- Icon Selector -->
     <div class="flex flex-col gap-2">
       <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Ikon</span>
@@ -131,6 +217,7 @@ const handleSubmit = () => {
             <CategoryTypeBadge :type="type" />
           </div>
           <span class="text-xs text-slate-400 font-medium mt-0.5">
+            <span v-if="parentObj" class="text-brand-600 font-semibold">Sub dari {{ parentObj.name }} • </span>
             {{ type === 'income' ? 'Pemasukan' : 'Pengeluaran' }}
           </span>
         </div>

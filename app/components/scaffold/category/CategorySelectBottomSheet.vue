@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import type { CategoryInterface, CategoryType } from '@/models/category.model'
 import BaseBottomSheet from '~/components/base/navigation/BaseBottomSheet.vue'
 import { getTransactions } from '@/services/transaction.service'
@@ -35,10 +36,7 @@ const loadRecentCategories = async () => {
   if (!activeUser.value?.id) return
 
   try {
-    // Ambil 30 transaksi terakhir untuk mencari category_id unik
     const recentTx = await getTransactions(activeUser.value.id, { limit: 30 })
-    
-    // Urutkan dan ambil category_id yang unik sesuai urutan transaksi terbaru
     const uniqueIds: number[] = []
     for (const tx of recentTx) {
       if (tx.category_id && !uniqueIds.includes(tx.category_id)) {
@@ -67,7 +65,6 @@ watch(() => props.defaultType, (newType) => {
   }
 })
 
-// Emit event when tab is changed
 const setTab = (tab: CategoryType) => {
   activeTab.value = tab
   emit('switch-type', tab)
@@ -82,18 +79,54 @@ const tabCategories = computed(() => {
   return props.categories.filter((c) => c.type === activeTab.value)
 })
 
-// Search filtered categories
-const filteredCategories = computed(() => {
+interface CategoryGroup {
+  parent: CategoryInterface
+  children: CategoryInterface[]
+}
+
+// Group categories into parent + nested sub-categories
+const hierarchicalGroups = computed<CategoryGroup[]>(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  if (!query) return tabCategories.value
-  return tabCategories.value.filter((c) => c.name.toLowerCase().includes(query))
+  const cats = tabCategories.value
+
+  const parents = cats.filter((c) => !c.parent_id)
+  const children = cats.filter((c) => !!c.parent_id)
+
+  if (!query) {
+    return parents
+      .map((p) => ({
+        parent: p,
+        children: children
+          .filter((c) => c.parent_id === p.id)
+          .sort((a, b) => a.name.localeCompare(b.name))
+      }))
+      .sort((a, b) => a.parent.name.localeCompare(b.parent.name))
+  }
+
+  // If search query is present, check parent or child matches
+  const groups: CategoryGroup[] = []
+  for (const p of parents) {
+    const parentMatches = p.name.toLowerCase().includes(query)
+    const matchingChildren = children.filter(
+      (c) => c.parent_id === p.id && c.name.toLowerCase().includes(query)
+    )
+
+    if (parentMatches || matchingChildren.length > 0) {
+      groups.push({
+        parent: p,
+        children: parentMatches
+          ? children.filter((c) => c.parent_id === p.id)
+          : matchingChildren
+      })
+    }
+  }
+
+  return groups.sort((a, b) => a.parent.name.localeCompare(b.parent.name))
 })
 
-// Recent categories: urutkan berdasarkan yang ada di IndexedDB, fallback ke kategori tab jika belum ada transaksi
 const recentCategories = computed(() => {
   if (recentCategoryIds.value.length > 0) {
     const list: CategoryInterface[] = []
-    // Masukkan kategori berdasarkan urutan recentCategoryIds yang cocok dengan tipe tab aktif
     for (const id of recentCategoryIds.value) {
       const found = tabCategories.value.find((c) => c.id === id)
       if (found && !list.some((item) => item.id === found.id)) {
@@ -104,7 +137,6 @@ const recentCategories = computed(() => {
     if (list.length > 0) return list
   }
 
-  // Fallback jika user belum memiliki riwayat transaksi: ambil 5 kategori teratas
   return tabCategories.value.slice(0, 6)
 })
 
@@ -214,14 +246,14 @@ const navigateToManageCategories = () => {
         </div>
       </div>
 
-      <!-- Daftar Kategori -->
+      <!-- Daftar Kategori Hierarki -->
       <div class="flex flex-col gap-2 pt-1">
         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
           Daftar Kategori
         </span>
 
         <!-- Empty State -->
-        <div v-if="filteredCategories.length === 0" class="py-8 text-center flex flex-col items-center justify-center gap-2">
+        <div v-if="hierarchicalGroups.length === 0" class="py-8 text-center flex flex-col items-center justify-center gap-2">
           <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 text-base">
             <i class="fa-solid fa-folder-open"></i>
           </div>
@@ -235,56 +267,97 @@ const navigateToManageCategories = () => {
           </button>
         </div>
 
-        <!-- Category Item Rows -->
-        <div v-else class="flex flex-col gap-1.5">
-          <button
-            v-for="cat in filteredCategories"
-            :key="cat.id"
-            type="button"
-            class="flex items-center justify-between p-3 rounded-2xl hover:bg-slate-50 active:bg-slate-100/80 transition-all text-left group"
-            :class="cat.id === modelValue ? 'bg-brand-50/60 ring-1 ring-brand-500/20' : ''"
-            @click="handleSelect(cat)"
+        <!-- Hierarchical Category Groups -->
+        <div v-else class="flex flex-col gap-2">
+          <div
+            v-for="group in hierarchicalGroups"
+            :key="group.parent.id"
+            class="bg-slate-50/50 rounded-2xl border border-slate-100 overflow-hidden"
           >
-            <div class="flex items-center gap-3.5 min-w-0">
-              <!-- Icon Circle -->
-              <div
-                class="w-10 h-10 rounded-2xl flex items-center justify-center text-sm shrink-0 transition-transform group-hover:scale-105"
-                :style="{
-                  backgroundColor: (cat.color || '#3b82f6') + '18',
-                  color: cat.color || '#3b82f6'
-                }"
-              >
-                <i :class="`fa-solid ${cat.icon}`"></i>
-              </div>
-
-              <!-- Name -->
-              <div class="flex flex-col min-w-0">
-                <span
-                  class="text-sm font-bold truncate"
-                  :class="cat.id === modelValue ? 'text-brand-600' : 'text-slate-800'"
+            <!-- Parent Category Header / Clickable Item -->
+            <button
+              type="button"
+              class="w-full flex items-center justify-between p-3 hover:bg-slate-100/60 active:bg-slate-100 transition-all text-left cursor-pointer"
+              :class="group.parent.id === modelValue ? 'bg-brand-50/70 ring-1 ring-brand-500/20' : ''"
+              @click="handleSelect(group.parent)"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div
+                  class="w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 shadow-sm"
+                  :style="{
+                    backgroundColor: (group.parent.color || '#3b82f6') + '20',
+                    color: group.parent.color || '#3b82f6'
+                  }"
                 >
-                  {{ cat.name }}
-                </span>
-                <span class="text-[10px] text-slate-400 font-medium">
-                  {{ cat.type === 'income' ? 'Pemasukan' : 'Pengeluaran' }}
-                </span>
+                  <i :class="`fa-solid ${group.parent.icon}`"></i>
+                </div>
+                <div class="flex flex-col min-w-0">
+                  <span
+                    class="text-sm font-bold truncate"
+                    :class="group.parent.id === modelValue ? 'text-brand-600' : 'text-slate-800'"
+                  >
+                    {{ group.parent.name }}
+                  </span>
+                  <span v-if="group.children.length > 0" class="text-[10px] text-slate-400 font-medium">
+                    {{ group.children.length }} sub-kategori • Klik untuk memilih induk
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <!-- Checkmark if selected -->
+              <div
+                v-if="group.parent.id === modelValue"
+                class="w-5 h-5 rounded-full bg-brand-500 text-white flex items-center justify-center text-[9px] shrink-0 shadow-sm"
+              >
+                <i class="fa-solid fa-check"></i>
+              </div>
+              <div
+                v-else-if="group.children.length > 0"
+                class="text-slate-300 text-xs shrink-0 pr-1"
+              >
+                <i class="fa-solid fa-chevron-down text-[10px]"></i>
+              </div>
+            </button>
+
+            <!-- Nested Subcategories -->
             <div
-              v-if="cat.id === modelValue"
-              class="w-6 h-6 rounded-full bg-brand-500 text-white flex items-center justify-center text-[10px] shrink-0 shadow-sm"
+              v-if="group.children.length > 0"
+              class="bg-white border-t border-slate-100/70 px-2 py-1.5 flex flex-col gap-1"
             >
-              <i class="fa-solid fa-check"></i>
+              <button
+                v-for="sub in group.children"
+                :key="sub.id"
+                type="button"
+                class="flex items-center justify-between py-2 px-2.5 rounded-xl hover:bg-slate-50 transition-all text-left cursor-pointer"
+                :class="sub.id === modelValue ? 'bg-brand-50/60 ring-1 ring-brand-500/20' : ''"
+                @click="handleSelect(sub)"
+              >
+                <div class="flex items-center gap-2.5 min-w-0 ml-4">
+                  <div
+                    class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] shrink-0"
+                    :style="{
+                      backgroundColor: (sub.color || group.parent.color || '#3b82f6') + '20',
+                      color: sub.color || group.parent.color || '#3b82f6'
+                    }"
+                  >
+                    <i :class="`fa-solid ${sub.icon || group.parent.icon}`"></i>
+                  </div>
+                  <span
+                    class="text-xs font-semibold truncate"
+                    :class="sub.id === modelValue ? 'text-brand-600 font-bold' : 'text-slate-700'"
+                  >
+                    {{ sub.name }}
+                  </span>
+                </div>
+
+                <div
+                  v-if="sub.id === modelValue"
+                  class="w-4 h-4 rounded-full bg-brand-500 text-white flex items-center justify-center text-[8px] shrink-0 shadow-sm"
+                >
+                  <i class="fa-solid fa-check"></i>
+                </div>
+              </button>
             </div>
-            <div
-              v-else
-              class="w-6 h-6 flex items-center justify-center text-slate-300 group-hover:text-slate-400 text-xs shrink-0"
-            >
-              <i class="fa-solid fa-chevron-right"></i>
-            </div>
-          </button>
+          </div>
         </div>
       </div>
     </div>

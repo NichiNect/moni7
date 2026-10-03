@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CategoryInterface } from '@/models/category.model'
-import { searchCategories, deleteCategory, restoreDefaultCategories } from '@/services/category.service'
+import { getCategoryHierarchy, deleteCategory, restoreDefaultCategories } from '@/services/category.service'
+import type { CategoryWithChildren } from '@/services/category.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
 import BaseInput from '@/components/base/input/BaseInput.vue'
@@ -13,21 +14,42 @@ const router = useRouter()
 const { activeUser } = useActiveUser()
 const { showToast } = useToast()
 
-const categories = ref<CategoryInterface[]>([])
+const categories = ref<CategoryWithChildren[]>([])
 const loading = ref(true)
 const searchQuery = ref('')
-const restoring = ref(false)
 
-const categoryToDelete = ref<CategoryInterface | null>(null)
+const categoryToDelete = ref<CategoryWithChildren | CategoryInterface | null>(null)
 const showDeleteDialog = ref(false)
-const showRestoreDialog = ref(false)
 
 const loadCategories = async () => {
   if (!activeUser.value?.id) return
 
   loading.value = true
   try {
-    categories.value = await searchCategories(activeUser.value.id, searchQuery.value)
+    const tree = await getCategoryHierarchy(activeUser.value.id)
+    const q = searchQuery.value.trim().toLowerCase()
+
+    if (!q) {
+      categories.value = tree
+    } else {
+      const filtered: CategoryWithChildren[] = []
+      for (const parent of tree) {
+        const parentMatches = parent.name.toLowerCase().includes(q)
+        const matchingChildren = (parent.children || []).filter((child) =>
+          child.name.toLowerCase().includes(q)
+        )
+
+        if (parentMatches) {
+          filtered.push(parent)
+        } else if (matchingChildren.length > 0) {
+          filtered.push({
+            ...parent,
+            children: matchingChildren
+          })
+        }
+      }
+      categories.value = filtered
+    }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal memuat kategori'
     showToast(msg, 'error')
@@ -55,6 +77,12 @@ const handleEditCategory = (category: CategoryInterface) => {
   }
 }
 
+const handleCreateSubcategory = (parent: CategoryInterface) => {
+  if (parent.id) {
+    router.push(`/profile/settings/categories/create?parent_id=${parent.id}&type=${parent.type}`)
+  }
+}
+
 const handleConfirmDelete = (category: CategoryInterface) => {
   categoryToDelete.value = category
   showDeleteDialog.value = true
@@ -76,26 +104,6 @@ const executeDelete = async () => {
   }
 }
 
-const handleExecuteRestore = async () => {
-  if (!activeUser.value?.id) return
-
-  restoring.value = true
-  try {
-    const count = await restoreDefaultCategories(activeUser.value.id)
-    if (count > 0) {
-      showToast(`${count} kategori default berhasil dipulihkan`, 'success')
-    } else {
-      showToast('Semua kategori default sudah ada', 'info')
-    }
-    await loadCategories()
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Gagal memulihkan kategori default'
-    showToast(msg, 'error')
-  } finally {
-    restoring.value = false
-  }
-}
-
 const navigateToCreate = () => {
   router.push('/profile/settings/categories/create')
 }
@@ -107,18 +115,6 @@ const navigateToCreate = () => {
     <div class="flex justify-between items-center gap-2">
       <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Daftar Kategori</span>
       <div class="flex items-center gap-2">
-        <BaseButton
-          variant="outline"
-          size="sm"
-          :loading="restoring"
-          @click="showRestoreDialog = true"
-        >
-          <template #leftIcon>
-            <i class="fa-solid fa-rotate-left text-xs"></i>
-          </template>
-          Pulihkan Default
-        </BaseButton>
-
         <BaseButton
           variant="primary"
           size="sm"
@@ -136,7 +132,7 @@ const navigateToCreate = () => {
     <BaseInput
       id="search-categories"
       v-model="searchQuery"
-      placeholder="Cari kategori..."
+      placeholder="Cari kategori atau sub-kategori..."
     />
 
     <!-- Loading State -->
@@ -151,6 +147,7 @@ const navigateToCreate = () => {
       @edit="handleEditCategory"
       @delete="handleConfirmDelete"
       @create="navigateToCreate"
+      @create-sub="handleCreateSubcategory"
     />
 
     <!-- Delete Confirmation Dialog -->
@@ -162,17 +159,6 @@ const navigateToCreate = () => {
       confirm-text="Hapus"
       cancel-text="Batal"
       @confirm="executeDelete"
-    />
-
-    <!-- Restore Default Categories Dialog -->
-    <BaseDialog
-      v-model:show="showRestoreDialog"
-      title="Pulihkan Kategori Default?"
-      description="Tindakan ini akan menambahkan kategori default yang belum ada. Kategori yang sudah Anda buat atau edit tidak akan terhapus atau berubah."
-      type="info"
-      confirm-text="Pulihkan Kategori"
-      cancel-text="Batal"
-      @confirm="handleExecuteRestore"
     />
   </div>
 </template>

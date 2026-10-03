@@ -11,41 +11,97 @@ import {
 import { seedDefaultCategories, restoreDefaultCategoriesSeeder } from '@/database/seeders/default-category'
 
 /**
- * Checks if a category name already exists for a user under the same category type.
+ * Checks if a category name already exists for a user under the same category type and parent.
  */
 export async function isCategoryNameDuplicate(
   userId: number,
   name: string,
   type: CategoryType,
+  parentId?: number | null,
   excludeId?: number
 ): Promise<boolean> {
   const categories = await getCategories(userId, type)
   const normalizedName = name.trim().toLowerCase()
-  return categories.some(
-    (cat) => cat.name.toLowerCase() === normalizedName && cat.id !== excludeId
-  )
+  const targetParentId = parentId ?? null
+
+  return categories.some((cat) => {
+    if (cat.id === excludeId) return false
+    const catParentId = cat.parent_id ?? null
+    return (
+      catParentId === targetParentId &&
+      cat.name.trim().toLowerCase() === normalizedName
+    )
+  })
 }
 
 /**
- * Creates a new transaction category.
+ * Validates category data including parent hierarchy constraints.
  */
-export async function createCategory(
-  data: Omit<CategoryInterface, 'id' | 'created_at' | 'updated_at'>
-): Promise<CategoryInterface> {
+export async function validateCategoryData(data: {
+  user_id: number
+  name: string
+  type: CategoryType
+  parent_id?: number | null
+  id?: number
+}): Promise<void> {
   const trimmedName = data.name.trim()
   if (!trimmedName) {
     throw new Error('Nama kategori tidak boleh kosong')
   }
 
-  const isDuplicate = await isCategoryNameDuplicate(data.user_id, trimmedName, data.type)
-  if (isDuplicate) {
-    throw new Error(`Kategori ${data.type === 'income' ? 'Pemasukan' : 'Pengeluaran'} dengan nama "${trimmedName}" sudah ada`)
+  // Validate parent hierarchy if parent_id is specified
+  if (data.parent_id) {
+    if (data.id && data.parent_id === data.id) {
+      throw new Error('Kategori tidak boleh menjadi induk untuk dirinya sendiri')
+    }
+
+    const parent = await findCategoryById(data.parent_id)
+    if (!parent) {
+      throw new Error(`Kategori induk dengan ID ${data.parent_id} tidak ditemukan`)
+    }
+
+    if (parent.user_id !== data.user_id) {
+      throw new Error('Kategori induk harus milik pengguna yang sama')
+    }
+
+    if (parent.type !== data.type) {
+      throw new Error(
+        `Tipe sub-kategori (${data.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}) harus sama dengan kategori induk (${parent.type === 'income' ? 'Pemasukan' : 'Pengeluaran'})`
+      )
+    }
+
+    // Enforce 2-level hierarchy: Parent category cannot itself have a parent
+    if (parent.parent_id) {
+      throw new Error('Hierarki kategori dibatasi maksimal 2 tingkat. Sub-kategori tidak dapat memiliki sub-kategori lagi.')
+    }
   }
+
+  const isDuplicate = await isCategoryNameDuplicate(
+    data.user_id,
+    trimmedName,
+    data.type,
+    data.parent_id,
+    data.id
+  )
+  if (isDuplicate) {
+    const parentLabel = data.parent_id ? 'di dalam kategori induk yang sama' : ''
+    throw new Error(`Kategori ${data.type === 'income' ? 'Pemasukan' : 'Pengeluaran'} dengan nama "${trimmedName}" sudah ada ${parentLabel}`.trim())
+  }
+}
+
+/**
+ * Creates a new transaction category (parent or sub-category).
+ */
+export async function createCategory(
+  data: Omit<CategoryInterface, 'id' | 'created_at' | 'updated_at'>
+): Promise<CategoryInterface> {
+  await validateCategoryData(data)
 
   const now = Date.now()
   const categoryData: Omit<CategoryInterface, 'id'> = {
     ...data,
-    name: trimmedName,
+    name: data.name.trim(),
+    parent_id: data.parent_id ?? null,
     created_at: now,
     updated_at: now
   }
@@ -66,30 +122,32 @@ export async function updateCategory(
     throw new Error(`Kategori dengan ID ${id} tidak ditemukan`)
   }
 
-  if (data.name !== undefined && !data.name.trim()) {
-    throw new Error('Nama kategori tidak boleh kosong')
-  }
-
   const targetName = data.name !== undefined ? data.name.trim() : existing.name
   const targetType = data.type !== undefined ? data.type : existing.type
+  const targetParentId = data.parent_id !== undefined ? data.parent_id : existing.parent_id
 
-  if (data.name !== undefined || data.type !== undefined) {
-    const isDuplicate = await isCategoryNameDuplicate(
-      existing.user_id,
-      targetName,
-      targetType,
-      id
-    )
-    if (isDuplicate) {
-      throw new Error(`Kategori ${targetType === 'income' ? 'Pemasukan' : 'Pengeluaran'} dengan nama "${targetName}" sudah ada`)
+  // Check if changing to a sub-category while having existing children
+  if (targetParentId && !existing.parent_id) {
+    const children = await getSubcategories(id)
+    if (children.length > 0) {
+      throw new Error('Kategori ini memiliki sub-kategori, sehingga tidak dapat diubah menjadi sub-kategori lain.')
     }
   }
+
+  await validateCategoryData({
+    id,
+    user_id: existing.user_id,
+    name: targetName,
+    type: targetType,
+    parent_id: targetParentId
+  })
 
   const updatedCategory: CategoryInterface = {
     ...existing,
     ...data,
     name: targetName,
     type: targetType,
+    parent_id: targetParentId ?? null,
     updated_at: Date.now()
   }
 
@@ -98,13 +156,77 @@ export async function updateCategory(
 }
 
 /**
+ * Gets all direct sub-categories belonging to a parent category.
+ */
+export async function getSubcategories(parentId: number): Promise<CategoryInterface[]> {
+  const range = IDBKeyRange.only(parentId)
+  const categories = await getAllFromStore<CategoryInterface>(STORES.CATEGORIES, 'parent_id', range)
+  return categories.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export interface CategoryWithChildren extends CategoryInterface {
+  children: CategoryInterface[]
+}
+
+/**
+ * Returns grouped category tree (parent categories with their nested children array).
+ */
+export async function getCategoryHierarchy(
+  userId: number,
+  type?: CategoryType
+): Promise<CategoryWithChildren[]> {
+  const allCategories = await getCategories(userId, type)
+
+  // Map parents
+  const parents = allCategories.filter((c) => !c.parent_id)
+  const children = allCategories.filter((c) => !!c.parent_id)
+
+  const tree: CategoryWithChildren[] = parents.map((parent) => {
+    const subcats = children
+      .filter((child) => child.parent_id === parent.id)
+      .sort((a, b) => a.name.localeCompare(b.name))
+
+    return {
+      ...parent,
+      children: subcats
+    }
+  })
+
+  // Handle any orphaned children (if parent was somehow deleted)
+  const parentIds = new Set<number>(
+    parents
+      .map((p) => p.id)
+      .filter((id): id is number => typeof id === 'number')
+  )
+  const orphaned = children.filter(
+    (c) => typeof c.parent_id === 'number' && !parentIds.has(c.parent_id)
+  )
+  for (const orphan of orphaned) {
+    tree.push({
+      ...orphan,
+      children: []
+    })
+  }
+
+  return tree.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
  * Deletes a category by ID.
+ * Prevents deleting a parent category if it has active sub-categories.
  */
 export async function deleteCategory(id: number): Promise<void> {
   const existing = await findCategoryById(id)
   if (!existing) {
     throw new Error(`Kategori dengan ID ${id} tidak ditemukan`)
   }
+
+  // Prevent deleting parent category that still has sub-categories
+  const children = await getSubcategories(id)
+  if (children.length > 0) {
+    throw new Error(`Kategori "${existing.name}" memiliki ${children.length} sub-kategori. Hapus atau pindahkan sub-kategori terlebih dahulu.`)
+  }
+
   await deleteFromStore(STORES.CATEGORIES, id)
 }
 

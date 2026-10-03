@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { findCategoryById, updateCategory } from '@/services/category.service'
+import type { CategoryInterface } from '@/models/category.model'
+import { findCategoryById, updateCategory, getCategories, getSubcategories } from '@/services/category.service'
 import { useToast } from '@/composables/useToast'
 import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
 import CategoryForm from '@/components/scaffold/category/CategoryForm.vue'
@@ -11,6 +12,8 @@ const { showToast } = useToast()
 
 const categoryId = computed(() => parseInt(route.params.id as string, 10))
 const initialData = ref<Partial<CategoryFormData>>({})
+const parentCategories = ref<CategoryInterface[]>([])
+const hasChildren = ref(false)
 const loading = ref(true)
 const saving = ref(false)
 
@@ -29,11 +32,23 @@ const loadCategoryData = async () => {
       router.push('/profile/settings/categories')
       return
     }
+
+    // Load candidate parent categories and check children
+    const [allCategories, children] = await Promise.all([
+      getCategories(category.user_id),
+      getSubcategories(category.id!)
+    ])
+
+    // Only root categories can be parents
+    parentCategories.value = allCategories.filter((c) => !c.parent_id)
+    hasChildren.value = children.length > 0
+
     initialData.value = {
       name: category.name,
       type: category.type,
       icon: category.icon,
-      color: category.color
+      color: category.color,
+      parent_id: category.parent_id ?? null
     }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal memuat data kategori'
@@ -56,7 +71,8 @@ const handleUpdateCategory = async (data: CategoryFormData) => {
       name: data.name,
       type: data.type,
       icon: data.icon,
-      color: data.color
+      color: data.color,
+      parent_id: data.parent_id ?? null
     })
     showToast(`Kategori "${updated.name}" berhasil diperbarui`, 'success')
     router.push('/profile/settings/categories')
@@ -78,6 +94,9 @@ const handleUpdateCategory = async (data: CategoryFormData) => {
     <div v-else class="bg-white rounded-3xl p-6 shadow-soft-sm border border-slate-100/50">
       <CategoryForm
         :initial-data="initialData"
+        :parent-categories="parentCategories"
+        :current-category-id="categoryId"
+        :has-children="hasChildren"
         submit-text="Simpan Perubahan"
         :loading="saving"
         @submit="handleUpdateCategory"

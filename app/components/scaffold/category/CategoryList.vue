@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import type { CategoryInterface } from '@/models/category.model'
 import CategoryCard from '~/components/scaffold/category/CategoryCard.vue'
+import type { CategoryWithChildrenItem } from '~/components/scaffold/category/CategoryCard.vue'
 import CategoryEmptyState from '~/components/scaffold/category/CategoryEmptyState.vue'
 
 const props = defineProps<{
-  categories: CategoryInterface[]
+  categories: CategoryWithChildrenItem[]
 }>()
 
 defineEmits<{
   (e: 'edit', category: CategoryInterface): void
   (e: 'delete', category: CategoryInterface): void
   (e: 'create'): void
+  (e: 'create-sub', parent: CategoryInterface): void
 }>()
 
 // Group categories by Income & Expense
@@ -46,6 +48,7 @@ const expenseCategories = computed(() => {
             :category="cat"
             @edit="$emit('edit', cat)"
             @delete="$emit('delete', cat)"
+            @create-sub="$emit('create-sub', $event)"
           />
         </div>
       </div>
@@ -64,6 +67,7 @@ const expenseCategories = computed(() => {
             :category="cat"
             @edit="$emit('edit', cat)"
             @delete="$emit('delete', cat)"
+            @create-sub="$emit('create-sub', $event)"
           />
         </div>
       </div>

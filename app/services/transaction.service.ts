@@ -1,6 +1,6 @@
 import { STORES } from '@/config/database.config'
 import type { TransactionInterface } from '@/models/transaction.model'
-import type { CategoryType } from '@/models/category.model'
+import type { CategoryInterface, CategoryType } from '@/models/category.model'
 import {
   addToStore,
   updateInStore,
@@ -9,7 +9,7 @@ import {
   getAllFromStore
 } from '@/helpers/indexed-db.helper'
 import { findAccountById, updateAccountBalance } from './account.service'
-import { findCategoryById } from './category.service'
+import { findCategoryById, getCategories } from './category.service'
 import { triggerDataRefresh } from '@/composables/useDataEvents'
 import { compareKeyword } from '@/helpers/search.helper'
 import moment from 'moment'
@@ -191,7 +191,12 @@ export async function getTransactions(
     transactions = transactions.filter((t) => t.account_id === options.accountId)
   }
   if (options.categoryId) {
-    transactions = transactions.filter((t) => t.category_id === options.categoryId)
+    const allCats = await getCategories(userId)
+    const childIds = allCats
+      .filter((c) => c.parent_id === options.categoryId)
+      .map((c) => c.id!)
+    const allowedIds = new Set<number>([options.categoryId, ...childIds])
+    transactions = transactions.filter((t) => allowedIds.has(t.category_id))
   }
   if (options.type) {
     transactions = transactions.filter((t) => t.type === options.type)
@@ -239,6 +244,15 @@ export async function countTransactions(
 // Report Aggregation
 // =============================================
 
+export interface SubcategoryExpenseData {
+  categoryId: number
+  categoryName: string
+  categoryIcon: string
+  categoryColor: string
+  total: number
+  percentage: number
+}
+
 export interface CategoryExpenseData {
   categoryId: number
   categoryName: string
@@ -246,6 +260,7 @@ export interface CategoryExpenseData {
   categoryColor: string
   total: number
   percentage: number
+  subcategories?: SubcategoryExpenseData[]
 }
 
 export interface CashFlowPoint {
@@ -306,32 +321,66 @@ export async function getReportData(
   }
 
   // Build category expense breakdown with category info
-  const { getCategories: getCats } = await import('./category.service')
-  const allCategories = await getCats(userId)
-  const categoryLookup = new Map(allCategories.map((c) => [c.id!, c]))
+  const allCategories = await getCategories(userId)
+  const categoryLookup = new Map<number, CategoryInterface>(allCategories.map((c) => [c.id!, c]))
 
   const buildCategoryData = (
     catMap: Map<number, number>,
     total: number,
     maxVisible: number
   ): CategoryExpenseData[] => {
-    const sorted = [...catMap.entries()]
-      .map(([catId, amount]) => {
-        const cat = categoryLookup.get(catId)
+    // Map to group totals by parent/root category ID
+    // rootId -> { total: number, subMap: Map<number, number> }
+    const rootMap = new Map<number, { total: number; subMap: Map<number, number> }>()
+
+    for (const [catId, amount] of catMap.entries()) {
+      const cat = categoryLookup.get(catId)
+      const rootId = cat?.parent_id ? cat.parent_id : catId
+
+      let rootEntry = rootMap.get(rootId)
+      if (!rootEntry) {
+        rootEntry = { total: 0, subMap: new Map<number, number>() }
+        rootMap.set(rootId, rootEntry)
+      }
+      rootEntry.total += amount
+      rootEntry.subMap.set(catId, (rootEntry.subMap.get(catId) ?? 0) + amount)
+    }
+
+    const sorted: CategoryExpenseData[] = [...rootMap.entries()]
+      .map(([rootId, { total: rootTotal, subMap }]) => {
+        const rootCat = categoryLookup.get(rootId)
+
+        // Build subcategories details
+        const subcategories: SubcategoryExpenseData[] = [...subMap.entries()]
+          .map(([subId, subAmount]) => {
+            const subCat = categoryLookup.get(subId)
+            const isDirect = subId === rootId
+            return {
+              categoryId: subId,
+              categoryName: isDirect ? `${rootCat?.name ?? 'Umum'} (Langsung)` : (subCat?.name ?? 'Sub Kategori'),
+              categoryIcon: subCat?.icon ?? rootCat?.icon ?? 'fa-circle-question',
+              categoryColor: subCat?.color ?? rootCat?.color ?? '#64748b',
+              total: subAmount,
+              percentage: rootTotal > 0 ? Math.round((subAmount / rootTotal) * 100) : 0
+            }
+          })
+          .sort((a, b) => b.total - a.total)
+
         return {
-          categoryId: catId,
-          categoryName: cat?.name ?? 'Tidak Diketahui',
-          categoryIcon: cat?.icon ?? 'fa-circle-question',
-          categoryColor: cat?.color ?? '#64748b',
-          total: amount,
-          percentage: total > 0 ? Math.round((amount / total) * 100) : 0
+          categoryId: rootId,
+          categoryName: rootCat?.name ?? 'Tidak Diketahui',
+          categoryIcon: rootCat?.icon ?? 'fa-circle-question',
+          categoryColor: rootCat?.color ?? '#64748b',
+          total: rootTotal,
+          percentage: total > 0 ? Math.round((rootTotal / total) * 100) : 0,
+          subcategories
         }
       })
       .sort((a, b) => b.total - a.total)
 
     if (sorted.length <= maxVisible) return sorted
 
-    const top = sorted.slice(0, maxVisible)
+    const top: CategoryExpenseData[] = sorted.slice(0, maxVisible)
     const restTotal = sorted.slice(maxVisible).reduce((sum, item) => sum + item.total, 0)
     top.push({
       categoryId: -1,
@@ -339,7 +388,8 @@ export async function getReportData(
       categoryIcon: 'fa-ellipsis',
       categoryColor: '#94a3b8',
       total: restTotal,
-      percentage: total > 0 ? Math.round((restTotal / total) * 100) : 0
+      percentage: total > 0 ? Math.round((restTotal / total) * 100) : 0,
+      subcategories: []
     })
     return top
   }
@@ -352,7 +402,9 @@ export async function getReportData(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([dateKey, data]) => {
       // dateKey is YYYY-MM-DD -> convert to DD/MM
-      const [, mm, dd] = dateKey.split('-')
+      const parts = dateKey.split('-')
+      const mm = parts[1] ?? '01'
+      const dd = parts[2] ?? '01'
       return {
         label: `${dd}/${mm}`,
         income: data.income,
