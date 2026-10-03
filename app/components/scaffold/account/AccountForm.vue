@@ -47,6 +47,10 @@ watch(() => props.initialData, (newVal) => {
   if (newVal.color !== undefined) selectedColor.value = newVal.color
 }, { deep: true })
 
+const balanceDisplay = computed(() => {
+  return formatCurrency(balance.value || 0)
+})
+
 const handleSubmit = () => {
   const trimmedName = name.value.trim()
   const newErrors: Record<string, string> = {}
@@ -98,7 +102,7 @@ const handleSubmit = () => {
       <div v-else class="flex flex-col gap-1.5">
         <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Saldo Saat Ini</span>
         <div class="p-3.5 rounded-2xl bg-slate-50/50 border border-slate-100 text-sm font-semibold text-slate-600">
-          {{ formatCurrency(balance) }}
+          {{ balanceDisplay }}
         </div>
         <span class="text-xs text-slate-400 font-medium mt-0.5">
           Saldo dikelola otomatis oleh transaksi
