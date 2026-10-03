@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BaseEmptyState from '~/components/base/feedback/BaseEmptyState.vue'
+import BaseEmptyState from '@/components/base/feedback/BaseEmptyState.vue'
 
 defineEmits<{
   (e: 'create'): void

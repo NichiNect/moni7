@@ -353,6 +353,11 @@ const handleResetDatabase = async () => {
             <span>Native IndexedDB</span>
           </div>
         </div>
+
+        <!-- Copyright -->
+        <div class="mt-4 text-center w-full">
+          <p class="text-sm font-semibold text-slate-400">Presented by <a href="https://github.com/NichiNect" class="text-sky-500 font-bold">NichiNect</a></p>
+        </div>
       </div>
     </BaseBottomSheet>
   </div>

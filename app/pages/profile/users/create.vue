@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createUser } from '@/services/user.service'
 import { useToast } from '@/composables/useToast'
-import UserForm from '~/components/scaffold/user/UserForm.vue'
+import UserForm from '@/components/scaffold/user/UserForm.vue'
 
 const router = useRouter()
 const { showToast } = useToast()

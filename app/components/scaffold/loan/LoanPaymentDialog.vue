@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import type { LoanInterface } from '@/models/loan.model'
-import { formatCurrency, parseCurrencyInput } from '@/helpers/currency.helper'
+import { formatCurrency } from '@/helpers/currency.helper'
 import BaseBottomSheet from '~/components/base/navigation/BaseBottomSheet.vue'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import BaseInput from '~/components/base/input/BaseInput.vue'
+import BaseCurrencyInput from '~/components/base/input/BaseCurrencyInput.vue'
 import moment from 'moment'
 
 interface Props {
@@ -23,7 +24,6 @@ const emit = defineEmits<{
 }>()
 
 const amount = ref(0)
-const amountInputStr = ref('')
 const paymentDateStr = ref(moment().format('YYYY-MM-DD'))
 const note = ref('')
 const errorMsg = ref('')
@@ -38,7 +38,6 @@ watch(
   (val) => {
     if (val) {
       amount.value = 0
-      amountInputStr.value = ''
       paymentDateStr.value = moment().format('YYYY-MM-DD')
       note.value = ''
       errorMsg.value = ''
@@ -46,17 +45,8 @@ watch(
   }
 )
 
-function handleAmountInput(e: Event) {
-  const target = e.target as globalThis.HTMLInputElement
-  const parsed = parseCurrencyInput(target.value)
-  amount.value = parsed
-  amountInputStr.value = parsed > 0 ? formatCurrency(parsed) : ''
-  if (parsed > 0) errorMsg.value = ''
-}
-
 function handleQuickAmount(value: number) {
   amount.value = value
-  amountInputStr.value = formatCurrency(value)
   errorMsg.value = ''
 }
 
@@ -117,24 +107,13 @@ function handleSubmit() {
       </div>
 
       <!-- Amount Input -->
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-semibold text-slate-700">Nominal Cicilan (Rp)</label>
-        <div class="relative flex items-center">
-          <span class="absolute left-4 text-sm font-bold text-brand-600 select-none">Rp</span>
-          <input
-            :value="amountInputStr"
-            type="text"
-            inputmode="numeric"
-            placeholder="0"
-            class="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-800 focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all placeholder:text-slate-300"
-            :class="{ 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10': errorMsg }"
-            @input="handleAmountInput"
-          />
-        </div>
-        <span v-if="errorMsg" class="text-[11px] text-rose-500 font-medium pl-1">
-          {{ errorMsg }}
-        </span>
-      </div>
+      <BaseCurrencyInput
+        v-model="amount"
+        label="Nominal Cicilan"
+        placeholder="0"
+        :error="errorMsg"
+        required
+      />
 
       <!-- Quick Suggestions -->
       <div v-if="remainingAmount > 0" class="flex gap-2 overflow-x-auto pb-1">

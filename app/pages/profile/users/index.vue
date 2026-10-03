@@ -3,10 +3,10 @@ import type { UserInterface } from '@/models/user.model'
 import { getUsers, deleteUser } from '@/services/user.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import BaseButton from '~/components/base/button/BaseButton.vue'
-import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import UserList from '~/components/scaffold/user/UserList.vue'
+import BaseButton from '@/components/base/button/BaseButton.vue'
+import BaseDialog from '@/components/base/feedback/BaseDialog.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import UserList from '@/components/scaffold/user/UserList.vue'
 
 const router = useRouter()
 const { activeUser, switchUser, refreshActiveUser } = useActiveUser()

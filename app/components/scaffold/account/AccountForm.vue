@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import BaseInput from '~/components/base/input/BaseInput.vue'
+import BaseCurrencyInput from '~/components/base/input/BaseCurrencyInput.vue'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import { ACCOUNT_ICONS, ACCOUNT_COLORS, ACCOUNT_FORM_DEFAULTS } from '@/constants/account.constants'
-import { formatCurrency, parseCurrencyInput } from '@/helpers/currency.helper'
+import { formatCurrency } from '@/helpers/currency.helper'
 
 export interface AccountFormData {
   name: string
@@ -28,10 +29,10 @@ const emit = defineEmits<{
 }>()
 
 const name = ref(props.initialData.name ?? ACCOUNT_FORM_DEFAULTS.name)
-const balanceRaw = ref(
+const balance = ref<number>(
   props.initialData.balance !== undefined
-    ? props.initialData.balance.toString()
-    : ACCOUNT_FORM_DEFAULTS.balance.toString()
+    ? props.initialData.balance
+    : ACCOUNT_FORM_DEFAULTS.balance
 )
 const selectedIcon = ref(props.initialData.icon ?? ACCOUNT_FORM_DEFAULTS.icon)
 const selectedColor = ref(props.initialData.color ?? ACCOUNT_FORM_DEFAULTS.color)
@@ -41,19 +42,13 @@ const errors = ref<Record<string, string>>({})
 // Watch for initial data changes (e.g. when loading finishes)
 watch(() => props.initialData, (newVal) => {
   if (newVal.name !== undefined) name.value = newVal.name
-  if (newVal.balance !== undefined) balanceRaw.value = newVal.balance.toString()
+  if (newVal.balance !== undefined) balance.value = newVal.balance
   if (newVal.icon !== undefined) selectedIcon.value = newVal.icon
   if (newVal.color !== undefined) selectedColor.value = newVal.color
 }, { deep: true })
 
-const balanceDisplay = computed(() => {
-  const parsed = parseCurrencyInput(balanceRaw.value)
-  return formatCurrency(parsed)
-})
-
 const handleSubmit = () => {
   const trimmedName = name.value.trim()
-  const balance = parseCurrencyInput(balanceRaw.value)
   const newErrors: Record<string, string> = {}
 
   if (!trimmedName) {
@@ -62,7 +57,7 @@ const handleSubmit = () => {
     newErrors.name = 'Nama akun tidak boleh lebih dari 50 karakter'
   }
 
-  if (props.balanceEditable && balance < 0) {
+  if (props.balanceEditable && balance.value < 0) {
     newErrors.balance = 'Saldo awal tidak boleh kurang dari 0'
   }
 
@@ -72,7 +67,7 @@ const handleSubmit = () => {
 
   emit('submit', {
     name: trimmedName,
-    balance: props.balanceEditable ? balance : (props.initialData.balance ?? 0),
+    balance: props.balanceEditable ? balance.value : (props.initialData.balance ?? 0),
     icon: selectedIcon.value,
     color: selectedColor.value
   })
@@ -92,20 +87,18 @@ const handleSubmit = () => {
 
     <!-- Balance -->
     <div class="flex flex-col gap-1.5">
-      <BaseInput
+      <BaseCurrencyInput
         v-if="balanceEditable"
-        v-model="balanceRaw"
+        v-model="balance"
         label="Saldo Awal"
         placeholder="0"
-        type="number"
         :error="errors.balance"
-        :helper="balanceDisplay"
         required
       />
       <div v-else class="flex flex-col gap-1.5">
         <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Saldo Saat Ini</span>
         <div class="p-3.5 rounded-2xl bg-slate-50/50 border border-slate-100 text-sm font-semibold text-slate-600">
-          {{ balanceDisplay }}
+          {{ formatCurrency(balance) }}
         </div>
         <span class="text-xs text-slate-400 font-medium mt-0.5">
           Saldo dikelola otomatis oleh transaksi

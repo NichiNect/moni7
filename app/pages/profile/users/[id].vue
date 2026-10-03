@@ -2,8 +2,8 @@
 import { findUserById, updateUser } from '@/services/user.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import UserForm from '~/components/scaffold/user/UserForm.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import UserForm from '@/components/scaffold/user/UserForm.vue'
 
 const route = useRoute()
 const router = useRouter()

@@ -3,11 +3,11 @@ import type { CategoryInterface } from '@/models/category.model'
 import { searchCategories, deleteCategory, restoreDefaultCategories } from '@/services/category.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import BaseInput from '~/components/base/input/BaseInput.vue'
-import BaseButton from '~/components/base/button/BaseButton.vue'
-import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import CategoryList from '~/components/scaffold/category/CategoryList.vue'
+import BaseInput from '@/components/base/input/BaseInput.vue'
+import BaseButton from '@/components/base/button/BaseButton.vue'
+import BaseDialog from '@/components/base/feedback/BaseDialog.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import CategoryList from '@/components/scaffold/category/CategoryList.vue'
 
 const router = useRouter()
 const { activeUser } = useActiveUser()

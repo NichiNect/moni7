@@ -85,7 +85,7 @@ export default defineNuxtConfig({
     }
   },
 
-  // Alias imports configuration from ARCHITECTURE.md
+  // Alias imports configuration from ARCHITECTURE.md (both @/ and ~/ supported)
   alias: {
     '@/components': './app/components',
     '@/services': './app/services',
@@ -95,6 +95,15 @@ export default defineNuxtConfig({
     '@/constants': './app/constants',
     '@/config': './app/config',
     '@/composables': './app/composables',
-    '@/types': './app/types'
+    '@/types': './app/types',
+    '~/components': './app/components',
+    '~/services': './app/services',
+    '~/models': './app/models',
+    '~/database': './app/database',
+    '~/helpers': './app/helpers',
+    '~/constants': './app/constants',
+    '~/config': './app/config',
+    '~/composables': './app/composables',
+    '~/types': './app/types'
   }
 })

@@ -4,10 +4,10 @@ import { getGoals } from '@/services/goal.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
 import { formatCurrency } from '@/helpers/currency.helper'
-import GoalList from '~/components/scaffold/goal/GoalList.vue'
-import GoalEmptyState from '~/components/scaffold/goal/GoalEmptyState.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import BaseSearch from '~/components/base/input/BaseSearch.vue'
+import GoalList from '@/components/scaffold/goal/GoalList.vue'
+import GoalEmptyState from '@/components/scaffold/goal/GoalEmptyState.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import BaseSearch from '@/components/base/input/BaseSearch.vue'
 
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()

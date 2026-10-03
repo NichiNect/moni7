@@ -2,7 +2,7 @@
 import type { TransactionInterface } from '@/models/transaction.model'
 import type { CategoryInterface } from '@/models/category.model'
 import type { AccountInterface } from '@/models/account.model'
-import TransactionAmount from '~/components/scaffold/transaction/TransactionAmount.vue'
+import TransactionAmount from '@/components/scaffold/transaction/TransactionAmount.vue'
 import moment from 'moment'
 import 'moment/locale/id'
 

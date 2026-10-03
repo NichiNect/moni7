@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { findAccountById, updateAccount } from '@/services/account.service'
 import { useToast } from '@/composables/useToast'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import AccountForm from '~/components/scaffold/account/AccountForm.vue'
-import type { AccountFormData } from '~/components/scaffold/account/AccountForm.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import AccountForm from '@/components/scaffold/account/AccountForm.vue'
+import type { AccountFormData } from '@/components/scaffold/account/AccountForm.vue'
 
 const route = useRoute()
 const router = useRouter()

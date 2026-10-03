@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import type { LoanInterface, LoanType } from '@/models/loan.model'
-import { formatCurrency, parseCurrencyInput } from '@/helpers/currency.helper'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import BaseInput from '~/components/base/input/BaseInput.vue'
+import BaseCurrencyInput from '~/components/base/input/BaseCurrencyInput.vue'
 import moment from 'moment'
 
 interface Props {
@@ -36,25 +36,12 @@ const form = reactive({
   description: props.initialValues.description || ''
 })
 
-const amountInputStr = ref(
-  props.initialValues.total_amount ? formatCurrency(props.initialValues.total_amount) : ''
-)
-
 const nameError = ref('')
 const amountError = ref('')
 
 const isAmountDisabled = computed(() => {
   return props.isEdit && (props.initialValues.paid_amount || 0) > 0
 })
-
-function handleAmountInput(e: Event) {
-  if (isAmountDisabled.value) return
-  const target = e.target as globalThis.HTMLInputElement
-  const parsed = parseCurrencyInput(target.value)
-  form.total_amount = parsed
-  amountInputStr.value = parsed > 0 ? formatCurrency(parsed) : ''
-  if (parsed > 0) amountError.value = ''
-}
 
 function validate(): boolean {
   let valid = true
@@ -148,28 +135,15 @@ function handleSubmit() {
     />
 
     <!-- Total Amount Input -->
-    <div class="flex flex-col gap-1.5">
-      <label class="text-xs font-semibold text-slate-700 flex items-center justify-between">
-        <span>Total Nominal (Rp) <span class="text-rose-500">*</span></span>
-        <span v-if="isAmountDisabled" class="text-[10px] text-amber-600 font-medium">Terkunci (sudah ada cicilan)</span>
-      </label>
-      <div class="relative flex items-center">
-        <span class="absolute left-4 text-sm font-bold text-brand-600 select-none">Rp</span>
-        <input
-          :value="amountInputStr"
-          type="text"
-          inputmode="numeric"
-          placeholder="0"
-          :disabled="isAmountDisabled"
-          class="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-800 focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all placeholder:text-slate-300 disabled:bg-slate-100 disabled:text-slate-400"
-          :class="{ 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10': amountError }"
-          @input="handleAmountInput"
-        />
-      </div>
-      <span v-if="amountError" class="text-[11px] text-rose-500 font-medium pl-1">
-        {{ amountError }}
-      </span>
-    </div>
+    <BaseCurrencyInput
+      v-model="form.total_amount"
+      label="Total Nominal"
+      placeholder="0"
+      :disabled="isAmountDisabled"
+      :error="amountError"
+      :helper="isAmountDisabled ? 'Terkunci (sudah ada cicilan)' : undefined"
+      required
+    />
 
     <!-- Dates Grid (Loan Date & Due Date) -->
     <div class="grid grid-cols-2 gap-3">

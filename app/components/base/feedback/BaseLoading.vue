@@ -26,7 +26,7 @@ withDefaults(defineProps<Props>(), {
       role="progressbar"
       aria-label="Loading"
     >
-      <i class="fa-solid fa-spinner-third"></i>
+      <i class="fa-solid fa-circle-notch"></i>
     </div>
 
     <!-- Skeleton loader state -->

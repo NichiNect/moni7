@@ -34,8 +34,20 @@ const headerConfig = computed(() => {
     return { title: 'Catat Pemasukan', subtitle: 'Tambah pemasukan baru', isSubpage: true }
   } else if (path === '/transaction/expense') {
     return { title: 'Catat Pengeluaran', subtitle: 'Tambah pengeluaran baru', isSubpage: true }
-  } else if (path === '/loan') {
-    return { title: 'Hutang Piutang', subtitle: 'Catat pinjaman & piutang', isSubpage: true }
+  } else if (path === '/transactions/create') {
+    return { title: 'Catat Transaksi', subtitle: 'Tambah transaksi baru', isSubpage: true }
+  } else if (path === '/transactions') {
+    return { title: 'Riwayat Transaksi', subtitle: 'Daftar seluruh transaksi', isSubpage: true }
+  } else if (path === '/loans/create') {
+    return { title: 'Tambah Hutang / Piutang', subtitle: 'Catat pinjaman atau piutang baru', isSubpage: true }
+  } else if (path.startsWith('/loans/')) {
+    return { title: 'Detail Pinjaman', subtitle: 'Informasi catatan hutang piutang', isSubpage: true }
+  } else if (path === '/loans' || path === '/loan') {
+    return { title: 'Hutang & Piutang', subtitle: 'Kelola pinjaman & tagihan', isSubpage: true }
+  } else if (path === '/profile/settings/accounts') {
+    return { title: 'Kelola Akun', subtitle: 'Dompet Cash, Bank, & E-Wallet', isSubpage: true }
+  } else if (path === '/profile/settings/categories') {
+    return { title: 'Kelola Kategori', subtitle: 'Kategori pemasukan & pengeluaran', isSubpage: true }
   }
   
   return { title: 'Moni7', subtitle: '', isSubpage: true }

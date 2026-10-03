@@ -9,12 +9,12 @@ import {
 } from '@/services/goal.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import GoalDetail from '~/components/scaffold/goal/GoalDetail.vue'
-import GoalForm from '~/components/scaffold/goal/GoalForm.vue'
-import GoalContributionDialog from '~/components/scaffold/goal/GoalContributionDialog.vue'
-import BaseHeader from '~/components/base/BaseHeader.vue'
-import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
+import GoalDetail from '@/components/scaffold/goal/GoalDetail.vue'
+import GoalForm from '@/components/scaffold/goal/GoalForm.vue'
+import GoalContributionDialog from '@/components/scaffold/goal/GoalContributionDialog.vue'
+import BaseHeader from '@/components/base/BaseHeader.vue'
+import BaseDialog from '@/components/base/feedback/BaseDialog.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
 
 const route = useRoute()
 const router = useRouter()

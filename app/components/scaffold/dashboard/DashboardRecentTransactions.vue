@@ -2,8 +2,8 @@
 import type { TransactionInterface } from '@/models/transaction.model'
 import type { CategoryInterface } from '@/models/category.model'
 import type { AccountInterface } from '@/models/account.model'
-import DashboardTransactionItem from '~/components/scaffold/dashboard/DashboardTransactionItem.vue'
-import DashboardEmptyState from '~/components/scaffold/dashboard/DashboardEmptyState.vue'
+import DashboardTransactionItem from '@/components/scaffold/dashboard/DashboardTransactionItem.vue'
+import DashboardEmptyState from '@/components/scaffold/dashboard/DashboardEmptyState.vue'
 
 const props = defineProps<{
   transactions: TransactionInterface[]

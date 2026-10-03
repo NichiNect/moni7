@@ -3,12 +3,12 @@ import type { AccountInterface } from '@/models/account.model'
 import { searchAccounts, deleteAccount, getTotalBalance } from '@/services/account.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import BaseInput from '~/components/base/input/BaseInput.vue'
-import BaseButton from '~/components/base/button/BaseButton.vue'
-import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import AccountList from '~/components/scaffold/account/AccountList.vue'
-import AccountBalance from '~/components/scaffold/account/AccountBalance.vue'
+import BaseInput from '@/components/base/input/BaseInput.vue'
+import BaseButton from '@/components/base/button/BaseButton.vue'
+import BaseDialog from '@/components/base/feedback/BaseDialog.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import AccountList from '@/components/scaffold/account/AccountList.vue'
+import AccountBalance from '@/components/scaffold/account/AccountBalance.vue'
 
 const router = useRouter()
 const { activeUser } = useActiveUser()

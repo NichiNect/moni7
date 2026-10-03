@@ -3,8 +3,8 @@ import type { GoalInterface } from '@/models/goal.model'
 import { createGoal } from '@/services/goal.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import GoalForm from '~/components/scaffold/goal/GoalForm.vue'
-import BaseHeader from '~/components/base/BaseHeader.vue'
+import GoalForm from '@/components/scaffold/goal/GoalForm.vue'
+import BaseHeader from '@/components/base/BaseHeader.vue'
 
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()

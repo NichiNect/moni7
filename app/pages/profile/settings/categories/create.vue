@@ -2,8 +2,8 @@
 import { createCategory } from '@/services/category.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import CategoryForm from '~/components/scaffold/category/CategoryForm.vue'
-import type { CategoryFormData } from '~/components/scaffold/category/CategoryForm.vue'
+import CategoryForm from '@/components/scaffold/category/CategoryForm.vue'
+import type { CategoryFormData } from '@/components/scaffold/category/CategoryForm.vue'
 
 const router = useRouter()
 const { activeUser } = useActiveUser()

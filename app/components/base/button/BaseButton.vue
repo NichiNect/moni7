@@ -46,8 +46,8 @@ defineEmits<{
     @click="$emit('click', $event)"
   >
     <!-- Loading Spinner -->
-    <span v-if="loading" class="animate-spin text-current shrink-0">
-      <i class="fa-solid fa-spinner-third"></i>
+    <span v-if="loading" class="shrink-0 text-current">
+      <i class="fa-solid fa-circle-notch fa-spin"></i>
     </span>
 
     <!-- Left Icon slot -->

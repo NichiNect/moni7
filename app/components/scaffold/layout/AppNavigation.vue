@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import BaseBottomNavigation from '~/components/base/BaseBottomNavigation.vue'
-import BaseFab from '~/components/base/BaseFab.vue'
+import BaseBottomNavigation from '@/components/base/BaseBottomNavigation.vue'
+import BaseFab from '@/components/base/BaseFab.vue'
 
 defineEmits<{
   (e: 'fab-click'): void

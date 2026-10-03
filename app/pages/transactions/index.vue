@@ -17,16 +17,16 @@ import {
 } from '@/services/search.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import BaseButton from '~/components/base/button/BaseButton.vue'
-import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import BaseSearch from '~/components/base/input/BaseSearch.vue'
-import SearchHistoryList from '~/components/scaffold/search/SearchHistoryList.vue'
-import SearchSuggestionList from '~/components/scaffold/search/SearchSuggestionList.vue'
-import SearchFilterPanel from '~/components/scaffold/search/SearchFilterPanel.vue'
-import type { AdvancedFilterState } from '~/components/scaffold/search/SearchFilterPanel.vue'
-import TransactionList from '~/components/scaffold/transaction/TransactionList.vue'
-import TransactionDetail from '~/components/scaffold/transaction/TransactionDetail.vue'
+import BaseButton from '@/components/base/button/BaseButton.vue'
+import BaseDialog from '@/components/base/feedback/BaseDialog.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import BaseSearch from '@/components/base/input/BaseSearch.vue'
+import SearchHistoryList from '@/components/scaffold/search/SearchHistoryList.vue'
+import SearchSuggestionList from '@/components/scaffold/search/SearchSuggestionList.vue'
+import SearchFilterPanel from '@/components/scaffold/search/SearchFilterPanel.vue'
+import type { AdvancedFilterState } from '@/components/scaffold/search/SearchFilterPanel.vue'
+import TransactionList from '@/components/scaffold/transaction/TransactionList.vue'
+import TransactionDetail from '@/components/scaffold/transaction/TransactionDetail.vue'
 
 const router = useRouter()
 const { activeUser } = useActiveUser()
@@ -221,6 +221,8 @@ const handleEditTx = (tx: TransactionInterface) => {
   }
 }
 
+const deleteLoading = ref(false)
+
 const handleConfirmDelete = (tx: TransactionInterface) => {
   txToDelete.value = tx
   showDeleteDialog.value = true
@@ -229,6 +231,7 @@ const handleConfirmDelete = (tx: TransactionInterface) => {
 const executeDelete = async () => {
   if (!txToDelete.value?.id) return
 
+  deleteLoading.value = true
   try {
     await deleteTransaction(txToDelete.value.id)
     showToast('Transaksi berhasil dihapus dan saldo telah disesuaikan', 'success')
@@ -238,6 +241,8 @@ const executeDelete = async () => {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal menghapus transaksi'
     showToast(msg, 'error')
+  } finally {
+    deleteLoading.value = false
   }
 }
 
@@ -401,6 +406,7 @@ const getAccountObj = (accId?: number) => {
       type="danger"
       confirm-text="Hapus & Kembalikan Saldo"
       cancel-text="Batal"
+      :loading="deleteLoading"
       @confirm="executeDelete"
     />
 

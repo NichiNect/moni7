@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import BaseButton from '~/components/base/button/BaseButton.vue'
+import { computed, onMounted, onUnmounted } from 'vue'
+import BaseButton from '@/components/base/button/BaseButton.vue'
 
 interface Props {
   show: boolean
@@ -8,13 +9,19 @@ interface Props {
   confirmText?: string
   cancelText?: string
   type?: 'info' | 'danger' | 'warning'
+  variant?: 'info' | 'danger' | 'warning'
+  loading?: boolean
+  teleport?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   confirmText: 'Konfirmasi',
   cancelText: 'Batal',
   type: 'info',
-  description: ''
+  variant: undefined,
+  description: '',
+  loading: false,
+  teleport: true
 })
 
 const emit = defineEmits<{
@@ -23,52 +30,61 @@ const emit = defineEmits<{
   (e: 'cancel'): void
 }>()
 
+const effectiveType = computed(() => props.variant || props.type || 'info')
+
 const close = () => {
+  if (props.loading) return
   emit('update:show', false)
   emit('cancel')
 }
 
 const confirm = () => {
-  emit('update:show', false)
+  if (props.loading) return
+  if (!props.loading) {
+    emit('update:show', false)
+  }
   emit('confirm')
 }
 
 // Close dialog on escape key press
 const handleKeyDown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && props.show) {
+  if (e.key === 'Escape' && props.show && !props.loading) {
     close()
   }
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', handleKeyDown)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleKeyDown)
+  }
 })
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyDown)
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleKeyDown)
+  }
 })
 </script>
 
 <template>
-  <div class="relative">
-    <!-- Backdrop overlay -->
-    <Transition name="fade">
-      <div
-        v-if="show"
-        class="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] z-40 transition-opacity duration-200"
-        aria-hidden="true"
-        @click="close"
-      ></div>
-    </Transition>
-
-    <!-- Dialog modal wrapper -->
-    <Transition name="fade">
-      <div
-        v-if="show"
-        class="absolute inset-0 flex items-center justify-center p-6 z-50 pointer-events-none"
-      >
+  <Teleport to="body" :disabled="!teleport">
+    <div
+      v-if="show"
+      class="fixed inset-0 z-[60] flex items-center justify-center p-6"
+    >
+      <!-- Backdrop overlay -->
+      <Transition name="fade" appear>
         <div
-          class="bg-white w-full max-w-[320px] rounded-3xl p-6 shadow-soft-lg border border-slate-100/50 flex flex-col items-center text-center transform scale-100 transition-all pointer-events-auto"
+          class="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] transition-opacity duration-200"
+          aria-hidden="true"
+          @click="close"
+        ></div>
+      </Transition>
+
+      <!-- Dialog modal box -->
+      <Transition name="fade" appear>
+        <div
+          class="relative z-10 bg-white w-full max-w-[320px] rounded-3xl p-6 shadow-soft-lg border border-slate-100/50 flex flex-col items-center text-center transform scale-100 transition-all pointer-events-auto"
           role="dialog"
           aria-modal="true"
           :aria-labelledby="`${title}-title`"
@@ -77,14 +93,14 @@ onUnmounted(() => {
           <div
             class="w-12 h-12 rounded-full flex items-center justify-center mb-4 text-lg"
             :class="[
-              type === 'info' ? 'bg-brand-50 text-brand-500' : '',
-              type === 'danger' ? 'bg-red-50 text-red-500' : '',
-              type === 'warning' ? 'bg-orange-50 text-orange-500' : ''
+              effectiveType === 'info' ? 'bg-brand-50 text-brand-500' : '',
+              effectiveType === 'danger' ? 'bg-rose-50 text-rose-500' : '',
+              effectiveType === 'warning' ? 'bg-amber-50 text-amber-500' : ''
             ]"
           >
-            <i v-if="type === 'info'" class="fa-solid fa-circle-info"></i>
-            <i v-else-if="type === 'danger'" class="fa-solid fa-triangle-exclamation"></i>
-            <i v-else-if="type === 'warning'" class="fa-solid fa-circle-exclamation"></i>
+            <i v-if="effectiveType === 'info'" class="fa-solid fa-circle-info"></i>
+            <i v-else-if="effectiveType === 'danger'" class="fa-solid fa-triangle-exclamation"></i>
+            <i v-else-if="effectiveType === 'warning'" class="fa-solid fa-circle-exclamation"></i>
           </div>
 
           <!-- Dialog Title -->
@@ -103,21 +119,23 @@ onUnmounted(() => {
               variant="secondary"
               size="sm"
               full-width
+              :disabled="loading"
               @click="close"
             >
               {{ cancelText }}
             </BaseButton>
             <BaseButton
-              :variant="type === 'danger' ? 'danger' : 'primary'"
+              :variant="effectiveType === 'danger' ? 'danger' : 'primary'"
               size="sm"
               full-width
+              :loading="loading"
               @click="confirm"
             >
               {{ confirmText }}
             </BaseButton>
           </div>
         </div>
-      </div>
-    </Transition>
-  </div>
+      </Transition>
+    </div>
+  </Teleport>
 </template>

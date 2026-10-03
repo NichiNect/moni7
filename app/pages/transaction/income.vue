@@ -6,9 +6,9 @@ import { getCategories } from '@/services/category.service'
 import { getAccounts } from '@/services/account.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import TransactionForm from '~/components/scaffold/transaction/TransactionForm.vue'
-import type { TransactionFormData } from '~/components/scaffold/transaction/TransactionForm.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import TransactionForm from '@/components/scaffold/transaction/TransactionForm.vue'
+import type { TransactionFormData } from '@/components/scaffold/transaction/TransactionForm.vue'
 
 const router = useRouter()
 const { activeUser } = useActiveUser()

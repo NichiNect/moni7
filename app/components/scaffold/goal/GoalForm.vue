@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
 import type { GoalInterface } from '@/models/goal.model'
-import { formatCurrency, parseCurrencyInput } from '@/helpers/currency.helper'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import BaseInput from '~/components/base/input/BaseInput.vue'
+import BaseCurrencyInput from '~/components/base/input/BaseCurrencyInput.vue'
 import moment from 'moment'
 
 interface Props {
@@ -57,21 +57,8 @@ const form = reactive({
   color: props.initialValues.color || '#3b82f6'
 })
 
-const targetAmountInput = ref(
-  props.initialValues.target_amount ? formatCurrency(props.initialValues.target_amount) : ''
-)
-
 const titleError = ref('')
 const amountError = ref('')
-
-function handleAmountInput(e: Event) {
-  const target = e.target as globalThis.HTMLInputElement
-  const rawValue = target.value
-  const parsed = parseCurrencyInput(rawValue)
-  form.target_amount = parsed
-  targetAmountInput.value = parsed > 0 ? formatCurrency(parsed) : ''
-  if (parsed > 0) amountError.value = ''
-}
 
 function validate(): boolean {
   let valid = true
@@ -126,26 +113,13 @@ function handleSubmit() {
     />
 
     <!-- Target Amount Input -->
-    <div class="flex flex-col gap-1.5">
-      <label class="text-xs font-semibold text-slate-700 flex items-center justify-between">
-        <span>Jumlah Target (Rp) <span class="text-rose-500">*</span></span>
-      </label>
-      <div class="relative flex items-center">
-        <span class="absolute left-4 text-sm font-bold text-brand-600 select-none">Rp</span>
-        <input
-          :value="targetAmountInput"
-          type="text"
-          inputmode="numeric"
-          placeholder="0"
-          class="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-800 focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all placeholder:text-slate-300"
-          :class="{ 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10': amountError }"
-          @input="handleAmountInput"
-        />
-      </div>
-      <span v-if="amountError" class="text-[11px] text-rose-500 font-medium pl-1">
-        {{ amountError }}
-      </span>
-    </div>
+    <BaseCurrencyInput
+      v-model="form.target_amount"
+      label="Jumlah Target"
+      placeholder="0"
+      :error="amountError"
+      required
+    />
 
     <!-- Optional Target Date Input -->
     <div class="flex flex-col gap-1.5">

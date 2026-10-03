@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import type { LoanInterface, LoanStatus, LoanType } from '@/models/goal.model'
+import type { LoanInterface, LoanStatus, LoanType } from '@/models/loan.model'
 import { getLoans } from '@/services/loan.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
 import { formatCurrency } from '@/helpers/currency.helper'
-import LoanList from '~/components/scaffold/loan/LoanList.vue'
-import LoanEmptyState from '~/components/scaffold/loan/LoanEmptyState.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import BaseSearch from '~/components/base/input/BaseSearch.vue'
+import LoanList from '@/components/scaffold/loan/LoanList.vue'
+import LoanEmptyState from '@/components/scaffold/loan/LoanEmptyState.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import BaseSearch from '@/components/base/input/BaseSearch.vue'
 
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()

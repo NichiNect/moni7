@@ -3,6 +3,7 @@ import { ref, watch, computed } from 'vue'
 import BaseBottomSheet from '~/components/base/navigation/BaseBottomSheet.vue'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import BaseInput from '~/components/base/input/BaseInput.vue'
+import BaseCurrencyInput from '~/components/base/input/BaseCurrencyInput.vue'
 import type { AccountInterface } from '@/models/account.model'
 import type { CategoryInterface } from '@/models/category.model'
 import moment from 'moment'
@@ -66,8 +67,6 @@ const localFilter = ref<AdvancedFilterState>({ ...props.modelValue })
 // Form string helpers for inputs
 const startDateStr = ref('')
 const endDateStr = ref('')
-const minAmountStr = ref('')
-const maxAmountStr = ref('')
 
 const syncFromModel = () => {
   localFilter.value = { ...props.modelValue }
@@ -77,8 +76,6 @@ const syncFromModel = () => {
   endDateStr.value = props.modelValue.endDate
     ? moment(props.modelValue.endDate).format('YYYY-MM-DD')
     : ''
-  minAmountStr.value = props.modelValue.minAmount !== undefined ? String(props.modelValue.minAmount) : ''
-  maxAmountStr.value = props.modelValue.maxAmount !== undefined ? String(props.modelValue.maxAmount) : ''
 }
 
 watch(() => props.show, (isOpen) => {
@@ -102,18 +99,6 @@ const handleEndDateChange = (val: string) => {
   localFilter.value.endDate = val ? moment(val).endOf('day').valueOf() : undefined
 }
 
-const handleMinAmountChange = (val: string) => {
-  minAmountStr.value = val
-  const num = parseInt(val.replace(/\D/g, ''), 10)
-  localFilter.value.minAmount = isNaN(num) ? undefined : num
-}
-
-const handleMaxAmountChange = (val: string) => {
-  maxAmountStr.value = val
-  const num = parseInt(val.replace(/\D/g, ''), 10)
-  localFilter.value.maxAmount = isNaN(num) ? undefined : num
-}
-
 const handleApply = () => {
   emit('update:modelValue', { ...localFilter.value })
   emit('apply', { ...localFilter.value })
@@ -124,8 +109,6 @@ const handleReset = () => {
   localFilter.value = {}
   startDateStr.value = ''
   endDateStr.value = ''
-  minAmountStr.value = ''
-  maxAmountStr.value = ''
   emit('update:modelValue', {})
   emit('reset')
   emit('update:show', false)
@@ -234,21 +217,19 @@ const handleReset = () => {
 
       <!-- 6. Amount Range Filter -->
       <div v-if="showAmountRange" class="flex flex-col gap-1.5">
-        <label class="text-xs font-semibold text-slate-700">Rentang Nominal (Rp)</label>
+        <label class="text-xs font-semibold text-slate-700">Rentang Nominal</label>
         <div class="grid grid-cols-2 gap-2">
-          <BaseInput
+          <BaseCurrencyInput
             id="filter-min-amount"
-            type="number"
             placeholder="Min Rp"
-            :model-value="minAmountStr"
-            @update:model-value="handleMinAmountChange"
+            :model-value="localFilter.minAmount"
+            @update:model-value="(val) => localFilter.minAmount = val > 0 ? val : undefined"
           />
-          <BaseInput
+          <BaseCurrencyInput
             id="filter-max-amount"
-            type="number"
             placeholder="Max Rp"
-            :model-value="maxAmountStr"
-            @update:model-value="handleMaxAmountChange"
+            :model-value="localFilter.maxAmount"
+            @update:model-value="(val) => localFilter.maxAmount = val > 0 ? val : undefined"
           />
         </div>
       </div>

@@ -16,12 +16,12 @@ import {
 } from '@/services/loan-payment.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import LoanDetail from '~/components/scaffold/loan/LoanDetail.vue'
-import LoanForm from '~/components/scaffold/loan/LoanForm.vue'
-import LoanPaymentDialog from '~/components/scaffold/loan/LoanPaymentDialog.vue'
-import BaseHeader from '~/components/base/BaseHeader.vue'
-import BaseDialog from '~/components/base/feedback/BaseDialog.vue'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
+import LoanDetail from '@/components/scaffold/loan/LoanDetail.vue'
+import LoanForm from '@/components/scaffold/loan/LoanForm.vue'
+import LoanPaymentDialog from '@/components/scaffold/loan/LoanPaymentDialog.vue'
+import BaseHeader from '@/components/base/BaseHeader.vue'
+import BaseDialog from '@/components/base/feedback/BaseDialog.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
 
 const route = useRoute()
 const router = useRouter()

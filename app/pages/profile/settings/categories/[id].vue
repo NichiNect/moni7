@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { findCategoryById, updateCategory } from '@/services/category.service'
 import { useToast } from '@/composables/useToast'
-import BaseLoading from '~/components/base/feedback/BaseLoading.vue'
-import CategoryForm from '~/components/scaffold/category/CategoryForm.vue'
-import type { CategoryFormData } from '~/components/scaffold/category/CategoryForm.vue'
+import BaseLoading from '@/components/base/feedback/BaseLoading.vue'
+import CategoryForm from '@/components/scaffold/category/CategoryForm.vue'
+import type { CategoryFormData } from '@/components/scaffold/category/CategoryForm.vue'
 
 const route = useRoute()
 const router = useRouter()

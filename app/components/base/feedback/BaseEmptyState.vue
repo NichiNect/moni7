@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BaseButton from '~/components/base/button/BaseButton.vue'
+import BaseButton from '@/components/base/button/BaseButton.vue'
 
 interface Props {
   title: string

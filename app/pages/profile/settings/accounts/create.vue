@@ -2,8 +2,8 @@
 import { createAccount } from '@/services/account.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import AccountForm from '~/components/scaffold/account/AccountForm.vue'
-import type { AccountFormData } from '~/components/scaffold/account/AccountForm.vue'
+import AccountForm from '@/components/scaffold/account/AccountForm.vue'
+import type { AccountFormData } from '@/components/scaffold/account/AccountForm.vue'
 
 const router = useRouter()
 const { activeUser } = useActiveUser()

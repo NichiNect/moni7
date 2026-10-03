@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import AppHeader from '~/components/scaffold/layout/AppHeader.vue'
-import AppNavigation from '~/components/scaffold/layout/AppNavigation.vue'
-import BaseBottomSheet from '~/components/base/navigation/BaseBottomSheet.vue'
-import BaseToast from '~/components/base/feedback/BaseToast.vue'
-import PwaInstallBanner from '~/components/scaffold/layout/PwaInstallBanner.vue'
+import AppHeader from '@/components/scaffold/layout/AppHeader.vue'
+import AppNavigation from '@/components/scaffold/layout/AppNavigation.vue'
+import BaseBottomSheet from '@/components/base/navigation/BaseBottomSheet.vue'
+import BaseToast from '@/components/base/feedback/BaseToast.vue'
+import PwaInstallBanner from '@/components/scaffold/layout/PwaInstallBanner.vue'
 
 const showBottomSheet = ref(false)
 const router = useRouter()

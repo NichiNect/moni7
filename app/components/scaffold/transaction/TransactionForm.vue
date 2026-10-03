@@ -2,9 +2,10 @@
 import type { AccountInterface } from '@/models/account.model'
 import type { CategoryInterface, CategoryType } from '@/models/category.model'
 import BaseInput from '~/components/base/input/BaseInput.vue'
+import BaseCurrencyInput from '~/components/base/input/BaseCurrencyInput.vue'
 import BaseButton from '~/components/base/button/BaseButton.vue'
 import TransactionDatePicker from '~/components/scaffold/transaction/TransactionDatePicker.vue'
-import { formatCurrency, parseCurrencyInput } from '@/helpers/currency.helper'
+import { formatCurrency } from '@/helpers/currency.helper'
 import BaseIconSelect from '~/components/base/input/BaseIconSelect.vue'
 import type { IconSelectOption } from '~/components/base/input/BaseIconSelect.vue'
 import CategorySelectBottomSheet from '~/components/scaffold/category/CategorySelectBottomSheet.vue'
@@ -72,8 +73,17 @@ const accountId = ref<number>(
 const categoryId = ref<number>(
   props.initialData.category_id || 0
 )
-const amountRaw = ref<string>(
-  props.initialData.amount !== undefined ? props.initialData.amount.toString() : ''
+const amount = ref<number>(
+  props.initialData.amount !== undefined ? props.initialData.amount : 0
+)
+
+watch(
+  () => props.initialData.amount,
+  (newAmount) => {
+    if (newAmount !== undefined) {
+      amount.value = newAmount
+    }
+  }
 )
 const transactionDate = ref<number>(
   props.initialData.transaction_date || Date.now()
@@ -108,15 +118,8 @@ const selectedCategory = computed(() => {
   return props.categories.find((c) => c.id === categoryId.value) || null
 })
 
-// Format helper display
-const amountDisplay = computed(() => {
-  const parsed = parseCurrencyInput(amountRaw.value)
-  return formatCurrency(parsed)
-})
-
 const handleSubmit = () => {
   const newErrors: Record<string, string> = {}
-  const parsedAmount = parseCurrencyInput(amountRaw.value)
   const trimmedDesc = description.value.trim()
 
   if (!accountId.value) {
@@ -125,7 +128,7 @@ const handleSubmit = () => {
   if (!categoryId.value) {
     newErrors.category_id = 'Pilih kategori'
   }
-  if (parsedAmount <= 0) {
+  if (!amount.value || amount.value <= 0) {
     newErrors.amount = 'Jumlah transaksi harus lebih besar dari 0'
   }
   if (!trimmedDesc) {
@@ -142,7 +145,7 @@ const handleSubmit = () => {
     type: type.value,
     account_id: accountId.value,
     category_id: categoryId.value,
-    amount: parsedAmount,
+    amount: amount.value,
     transaction_date: transactionDate.value,
     description: trimmedDesc
   })
@@ -176,16 +179,14 @@ const handleSubmit = () => {
       </div>
     </div>
 
-    <!-- Amount Input -->
+    <!-- Amount Input with Rupiah Dot Separator -->
     <div class="flex flex-col gap-1.5">
-      <BaseInput
+      <BaseCurrencyInput
         id="transaction-amount"
-        v-model="amountRaw"
-        label="Jumlah Transaksi (Rp)"
+        v-model="amount"
+        label="Jumlah Transaksi"
         placeholder="0"
-        type="number"
         :error="errors.amount"
-        :helper="amountDisplay"
         required
       />
     </div>

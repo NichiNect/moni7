@@ -5,8 +5,8 @@ import type { LoanInterface } from '@/models/loan.model'
 import { createLoan } from '@/services/loan.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
-import LoanForm from '~/components/scaffold/loan/LoanForm.vue'
-import BaseHeader from '~/components/base/BaseHeader.vue'
+import LoanForm from '@/components/scaffold/loan/LoanForm.vue'
+import BaseHeader from '@/components/base/BaseHeader.vue'
 
 const router = useRouter()
 const { activeUser, refreshActiveUser } = useActiveUser()
