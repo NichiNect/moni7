@@ -16,9 +16,9 @@ export function escapeCsvField(val: string | number | boolean | undefined | null
 }
 
 /**
- * Parses a single CSV line handling quotes and commas.
+ * Parses a single CSV line handling quotes, escaped quotes, and customizable delimiter.
  */
-export function parseCsvLine(line: string): string[] {
+export function parseCsvLine(line: string, delimiter: string = ','): string[] {
   const result: string[] = []
   let cur = ''
   let inQuotes = false
@@ -32,10 +32,10 @@ export function parseCsvLine(line: string): string[] {
       } else {
         inQuotes = !inQuotes
       }
-    } else if (char === ',' && !inQuotes) {
+    } else if (char === delimiter && !inQuotes) {
       result.push(cur.trim())
       cur = ''
-    } else {
+    } else if (char !== undefined) {
       cur += char
     }
   }

@@ -3,7 +3,7 @@ import { getAccounts } from './account.service'
 import { getCategories } from './category.service'
 import { getGoals } from './goal.service'
 import { getLoans } from './loan.service'
-import type { CategoryType } from '@/models/category.model'
+import type { CategoryInterface, CategoryType } from '@/models/category.model'
 import { escapeCsvField, parseCsvLine, downloadCsvFile } from '@/helpers/csv.helper'
 import moment from 'moment'
 
@@ -188,16 +188,23 @@ export async function exportCategoriesToCsv(
   options?: { userName?: string }
 ): Promise<{ content: string; filename: string }> {
   const categories = await getCategories(userId)
+  const categoryMap = new Map<number, string>(
+    categories
+      .filter((c): c is typeof c & { id: number } => c.id !== undefined)
+      .map((c) => [c.id, c.name])
+  )
 
-  const headers = ['ID', 'Nama Kategori', 'Tipe', 'Ikon', 'Warna', 'Tgl Dibuat']
+  const headers = ['ID', 'Nama Kategori', 'Tipe', 'Induk Kategori', 'Ikon', 'Warna', 'Tgl Dibuat']
   const rows: string[][] = [headers]
 
   for (const c of categories) {
     const dateStr = moment(c.created_at).format('YYYY-MM-DD HH:mm:ss')
+    const parentName = c.parent_id ? (categoryMap.get(c.parent_id) || '') : ''
     rows.push([
       escapeCsvField(c.id ?? ''),
       escapeCsvField(c.name),
       escapeCsvField(c.type === 'income' ? 'Pemasukan' : 'Pengeluaran'),
+      escapeCsvField(parentName),
       escapeCsvField(c.icon),
       escapeCsvField(c.color),
       escapeCsvField(dateStr)
@@ -294,6 +301,43 @@ export async function exportLoansToCsv(
 }
 
 /**
+ * Resolves a category by exact name or hierarchical path (e.g. "Transportasi > Bensin & BBM" or "Bensin & BBM").
+ */
+function resolveCategoryByName(
+  rawName: string,
+  categoryByName: Map<string, CategoryInterface>,
+  defaultCategory?: CategoryInterface
+): CategoryInterface | undefined {
+  const clean = rawName.toLowerCase().trim()
+  if (!clean) return defaultCategory
+
+  // 1. Exact match
+  if (categoryByName.has(clean)) {
+    return categoryByName.get(clean)
+  }
+
+  // 2. Check breadcrumb separators '->', '>', '›', ':'
+  for (const sep of ['->', '>', '›', ':']) {
+    if (rawName.includes(sep)) {
+      const subName = rawName.split(sep).pop()?.trim().toLowerCase()
+      if (subName && categoryByName.has(subName)) {
+        return categoryByName.get(subName)
+      }
+    }
+  }
+
+  // 3. Longest suffix match (e.g. "Makanan / Sarapan / Makan Siang" where subcategory is "Sarapan / Makan Siang")
+  const sortedNames = [...categoryByName.keys()].sort((a, b) => b.length - a.length)
+  for (const catName of sortedNames) {
+    if (clean.endsWith(catName)) {
+      return categoryByName.get(catName)
+    }
+  }
+
+  return defaultCategory
+}
+
+/**
  * Parses and validates CSV content for preview before executing import.
  * Detects duplicates against existing user transactions.
  */
@@ -301,7 +345,8 @@ export async function parseAndValidateTransactionCsv(
   userId: number,
   csvContent: string
 ): Promise<CsvPreviewResult> {
-  const lines = csvContent
+  const cleanContent = csvContent.replace(/^\uFEFF/, '')
+  const lines = cleanContent
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0)
@@ -324,10 +369,22 @@ export async function parseAndValidateTransactionCsv(
     throw new Error('Belum ada kategori aktif. Harap inisialisasi kategori terlebih dahulu.')
   }
 
-  const defaultAccount = accounts.find((a) => a.is_default) || accounts[0]
+  const fallbackAccount = accounts[0]
+  const fallbackCategory = categories[0]
+  if (!fallbackAccount || !fallbackCategory) {
+    throw new Error('Akun atau kategori aktif tidak ditemukan')
+  }
+
+  const defaultAccount = accounts.find((a) => a.is_default) ?? fallbackAccount
   const accountByName = new Map(accounts.map((a) => [a.name.toLowerCase().trim(), a]))
-  const categoryByName = new Map(categories.map((c) => [c.name.toLowerCase().trim(), c]))
-  const defaultCategory = categories[0]
+  const categoryByName = new Map<string, CategoryInterface>(
+    categories.map((c) => [c.name.toLowerCase().trim(), c])
+  )
+  const defaultCategory = fallbackCategory
+
+  // Detect delimiter from header (handles standard comma and Indonesian/European semicolon)
+  const headerLine = lines[0] ?? ''
+  const delimiter = headerLine.split(';').length > headerLine.split(',').length ? ';' : ','
 
   // Create a lookup set for duplicate detection: `date(YYYY-MM-DD)|type|amount|accountId|categoryId|description`
   const existingTxSet = new Set(
@@ -345,8 +402,11 @@ export async function parseAndValidateTransactionCsv(
 
   // Header is index 0, data starts at index 1
   for (let i = 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (!line) continue
+
     const rowNum = i + 1
-    const cols = parseCsvLine(lines[i])
+    const cols = parseCsvLine(line, delimiter)
 
     if (cols.length < 5) {
       invalidCount++
@@ -408,7 +468,7 @@ export async function parseAndValidateTransactionCsv(
 
     // 4. Category & Account resolve
     const account = accountByName.get(rawAccount.toLowerCase().trim()) || defaultAccount
-    const category = categoryByName.get(rawCategory.toLowerCase().trim()) || defaultCategory
+    const category = resolveCategoryByName(rawCategory, categoryByName, defaultCategory)
 
     if (!account?.id || !category?.id) {
       invalidCount++
@@ -478,10 +538,18 @@ export async function executeTransactionImport(
   const accounts = await getAccounts(userId)
   const categories = await getCategories(userId)
 
-  const defaultAccount = accounts.find((a) => a.is_default) || accounts[0]
+  const fallbackAccount = accounts[0]
+  const fallbackCategory = categories[0]
+  if (!fallbackAccount || !fallbackCategory) {
+    throw new Error('Akun atau kategori aktif tidak ditemukan')
+  }
+
+  const defaultAccount = accounts.find((a) => a.is_default) ?? fallbackAccount
   const accountByName = new Map(accounts.map((a) => [a.name.toLowerCase().trim(), a]))
-  const categoryByName = new Map(categories.map((c) => [c.name.toLowerCase().trim(), c]))
-  const defaultCategory = categories[0]
+  const categoryByName = new Map<string, CategoryInterface>(
+    categories.map((c) => [c.name.toLowerCase().trim(), c])
+  )
+  const defaultCategory = fallbackCategory
 
   let importedCount = 0
   let skippedCount = 0
@@ -503,7 +571,7 @@ export async function executeTransactionImport(
 
     try {
       const account = accountByName.get(row.accountName.toLowerCase().trim()) || defaultAccount
-      const category = categoryByName.get(row.categoryName.toLowerCase().trim()) || defaultCategory
+      const category = resolveCategoryByName(row.categoryName, categoryByName, defaultCategory)
 
       if (!account?.id || !category?.id) {
         skippedCount++

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CategoryInterface } from '@/models/category.model'
-import { getCategoryHierarchy, deleteCategory, restoreDefaultCategories } from '@/services/category.service'
+import { getCategoryHierarchy, deleteCategory } from '@/services/category.service'
 import type { CategoryWithChildren } from '@/services/category.service'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'

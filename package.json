@@ -10,6 +10,7 @@
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "test:export-import": "node scripts/test-export-import.mjs",
     "seed:example": "node scripts/seed-example.mjs"
   },
   "dependencies": {
