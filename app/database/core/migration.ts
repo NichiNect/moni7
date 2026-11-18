@@ -1,6 +1,7 @@
 import { migrateV1 } from '../migrations/v1'
 import { migrateV2 } from '../migrations/v2'
 import { migrateV3 } from '../migrations/v3'
+import { migrateV4 } from '../migrations/v4'
 
 /**
  * Dispatches database schema upgrade operations based on previous database version.
@@ -24,7 +25,10 @@ export const handleMigration = (
   if (oldVersion < 3) {
     migrateV3(db, transaction)
   }
+
+  if (oldVersion < 4) {
+    migrateV4(db)
+  }
 }
 
 export const runMigration = handleMigration
-

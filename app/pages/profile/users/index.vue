@@ -117,15 +117,31 @@ const navigateToCreate = () => {
       @create="navigateToCreate"
     />
 
-    <!-- Delete Confirmation Dialog -->
+    <!-- Delete Confirmation Dialog with Warning Callout -->
     <BaseDialog
       v-model:show="showDeleteDialog"
       title="Hapus Pengguna?"
-      :description="`Apakah Anda yakin ingin menghapus pengguna '${userToDelete?.name}'? Seluruh data terkait pengguna ini akan dihapus.`"
       type="danger"
-      confirm-text="Hapus"
+      confirm-text="Tetap Hapus"
       cancel-text="Batal"
       @confirm="executeDelete"
-    />
+    >
+      <div class="flex flex-col gap-3 text-left w-full my-1">
+        <p class="text-xs text-slate-600 font-medium leading-relaxed text-center">
+          Apakah Anda yakin ingin menghapus pengguna <strong class="text-slate-800 font-bold">"{{ userToDelete?.name }}"</strong>?
+        </p>
+
+        <!-- Warning Callout Box -->
+        <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 text-[11px] leading-relaxed flex flex-col gap-1.5">
+          <div class="flex items-center gap-1.5 font-bold text-rose-900">
+            <i class="fa-solid fa-triangle-exclamation text-xs text-rose-600 shrink-0"></i>
+            <span>Peringatan Permanen:</span>
+          </div>
+          <p class="text-slate-700 leading-relaxed">
+            Seluruh data yang terhubung dengan pengguna ini (dompet, kategori, riwayat transaksi, transfer, hutang-piutang, dan impian) akan dihapus secara permanen dan tidak dapat dipulihkan.
+          </p>
+        </div>
+      </div>
+    </BaseDialog>
   </div>
 </template>

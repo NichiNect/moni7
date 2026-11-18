@@ -7,6 +7,7 @@ defineProps<{
 }>()
 
 defineEmits<{
+  (e: 'transfer', account: AccountInterface): void
   (e: 'edit', account: AccountInterface): void
   (e: 'delete', account: AccountInterface): void
 }>()
@@ -42,6 +43,16 @@ defineEmits<{
 
     <!-- Actions -->
     <div class="flex items-center gap-1 shrink-0" @click.stop>
+      <button
+        type="button"
+        class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 transition-colors"
+        title="Transfer dari Akun Ini"
+        aria-label="Transfer dari Akun Ini"
+        @click="$emit('transfer', account)"
+      >
+        <i class="fa-solid fa-arrow-right-arrow-left text-xs"></i>
+      </button>
+
       <button
         type="button"
         class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-500 hover:text-brand-600 transition-colors"

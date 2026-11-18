@@ -1,12 +1,23 @@
 <script setup lang="ts">
+import { ref, onMounted, onUnmounted } from 'vue'
 import type { TransactionInterface } from '@/models/transaction.model'
+import type { TransferInterface } from '@/models/transfer.model'
 import type { CategoryInterface } from '@/models/category.model'
 import type { AccountInterface } from '@/models/account.model'
 import TransactionCard from '~/components/scaffold/transaction/TransactionCard.vue'
+import TransferCard from '~/components/scaffold/transfer/TransferCard.vue'
 import TransactionEmptyState from '~/components/scaffold/transaction/TransactionEmptyState.vue'
 
+export interface FeedItem {
+  id: string
+  kind: 'transaction' | 'transfer'
+  date: number
+  transaction?: TransactionInterface
+  transfer?: TransferInterface
+}
+
 const props = withDefaults(defineProps<{
-  transactions: TransactionInterface[]
+  items: FeedItem[]
   categories: CategoryInterface[]
   accounts: AccountInterface[]
   hasMore?: boolean
@@ -19,18 +30,20 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  (e: 'click', transaction: TransactionInterface): void
-  (e: 'edit', transaction: TransactionInterface): void
-  (e: 'delete', transaction: TransactionInterface): void
+  (e: 'click', item: FeedItem): void
+  (e: 'edit', item: FeedItem): void
+  (e: 'delete', item: FeedItem): void
   (e: 'create'): void
   (e: 'load-more'): void
 }>()
 
-const getCategory = (categoryId: number) => {
+const getCategory = (categoryId?: number | null) => {
+  if (!categoryId) return null
   return props.categories.find((c) => c.id === categoryId) || null
 }
 
-const getAccount = (accountId: number) => {
+const getAccount = (accountId?: number | null) => {
+  if (!accountId) return null
   return props.accounts.find((a) => a.id === accountId) || null
 }
 
@@ -63,23 +76,35 @@ onUnmounted(() => {
   <div>
     <!-- Empty State -->
     <TransactionEmptyState
-      v-if="transactions.length === 0"
+      v-if="items.length === 0"
       @create="$emit('create')"
     />
 
     <!-- List -->
     <div v-else class="flex flex-col gap-3">
-      <TransactionCard
-        v-for="tx in transactions"
-        :key="tx.id"
-        :transaction="tx"
-        :category="getCategory(tx.category_id)"
-        :account="getAccount(tx.account_id)"
-        :search-query="searchQuery"
-        @click="$emit('click', tx)"
-        @edit="$emit('edit', tx)"
-        @delete="$emit('delete', tx)"
-      />
+      <template v-for="item in items" :key="item.id">
+        <TransferCard
+          v-if="item.kind === 'transfer' && item.transfer"
+          :transfer="item.transfer"
+          :from-account="getAccount(item.transfer.from_account_id)"
+          :to-account="getAccount(item.transfer.to_account_id)"
+          :category="getCategory(item.transfer.category_id)"
+          :search-query="searchQuery"
+          @click="$emit('click', item)"
+          @edit="$emit('edit', item)"
+          @delete="$emit('delete', item)"
+        />
+        <TransactionCard
+          v-else-if="item.kind === 'transaction' && item.transaction"
+          :transaction="item.transaction"
+          :category="getCategory(item.transaction.category_id)"
+          :account="getAccount(item.transaction.account_id)"
+          :search-query="searchQuery"
+          @click="$emit('click', item)"
+          @edit="$emit('edit', item)"
+          @delete="$emit('delete', item)"
+        />
+      </template>
 
       <!-- Load More / Infinite Scroll Trigger -->
       <div

@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { restoreDefaultData, resetDatabase } from '@/services/user.service'
 import {
   exportTransactionsToCsv,
+  exportTransfersToCsv,
   exportAccountsToCsv,
   exportCategoriesToCsv,
   exportGoalsToCsv,
@@ -79,7 +80,7 @@ const handleConfirmImportCsv = async (validRows: CsvParsedRow[]) => {
 
 // 2. Unified Export Selected Modules Handler
 const handleExportSelected = async (payload: {
-  modules: Array<'transactions' | 'accounts' | 'categories' | 'goals' | 'loans'>
+  modules: Array<'transactions' | 'transfers' | 'accounts' | 'categories' | 'goals' | 'loans'>
   period: ExportPeriod
   startDate?: string
   endDate?: string
@@ -98,6 +99,15 @@ const handleExportSelected = async (payload: {
       if (mod === 'transactions') {
         tasks.push(
           exportTransactionsToCsv(userId, {
+            period: payload.period,
+            startDate: payload.startDate,
+            endDate: payload.endDate,
+            userName
+          })
+        )
+      } else if (mod === 'transfers') {
+        tasks.push(
+          exportTransfersToCsv(userId, {
             period: payload.period,
             startDate: payload.startDate,
             endDate: payload.endDate,

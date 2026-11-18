@@ -2,10 +2,12 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import type { TransactionInterface } from '@/models/transaction.model'
+import type { TransferInterface } from '@/models/transfer.model'
 import type { CategoryInterface } from '@/models/category.model'
 import type { AccountInterface } from '@/models/account.model'
 import type { SearchHistoryInterface } from '@/models/search-history.model'
 import { getTransactions, deleteTransaction } from '@/services/transaction.service'
+import { getTransfers, deleteTransfer } from '@/services/transfer.service'
 import { getCategories } from '@/services/category.service'
 import { getAccounts } from '@/services/account.service'
 import {
@@ -25,21 +27,23 @@ import SearchHistoryList from '@/components/scaffold/search/SearchHistoryList.vu
 import SearchSuggestionList from '@/components/scaffold/search/SearchSuggestionList.vue'
 import SearchFilterPanel from '@/components/scaffold/search/SearchFilterPanel.vue'
 import type { AdvancedFilterState } from '@/components/scaffold/search/SearchFilterPanel.vue'
-import TransactionList from '@/components/scaffold/transaction/TransactionList.vue'
+import TransactionList, { type FeedItem } from '@/components/scaffold/transaction/TransactionList.vue'
 import TransactionDetail from '@/components/scaffold/transaction/TransactionDetail.vue'
+import TransferDetail from '@/components/scaffold/transfer/TransferDetail.vue'
 
 const router = useRouter()
 const { activeUser } = useActiveUser()
 const { showToast } = useToast()
 
-const transactions = ref<TransactionInterface[]>([])
 const categories = ref<CategoryInterface[]>([])
 const accounts = ref<AccountInterface[]>([])
+const allFeedItems = ref<FeedItem[]>([])
+const feedItems = ref<FeedItem[]>([])
 const loading = ref(true)
 const loadingMore = ref(false)
 const hasMore = ref(true)
 const offset = ref(0)
-const LIMIT = 10
+const LIMIT = 15
 
 // Search & Filter state
 const searchQuery = ref('')
@@ -49,11 +53,19 @@ const isSearching = ref(false)
 const searchHistory = ref<SearchHistoryInterface[]>([])
 const suggestions = ref<string[]>([])
 
+// Transaction detail & delete
 const selectedTx = ref<TransactionInterface | null>(null)
 const showDetailModal = ref(false)
-
 const txToDelete = ref<TransactionInterface | null>(null)
 const showDeleteDialog = ref(false)
+const deleteLoading = ref(false)
+
+// Transfer detail & delete
+const selectedTransfer = ref<TransferInterface | null>(null)
+const showTransferDetail = ref(false)
+const transferToDelete = ref<TransferInterface | null>(null)
+const showDeleteTransferDialog = ref(false)
+const deleteTransferLoading = ref(false)
 
 const activeFilterCount = computed(() => {
   let count = 0
@@ -97,29 +109,133 @@ const fetchTransactionsList = async (isReset = true) => {
   }
 
   try {
-    const newItems = await getTransactions(activeUser.value.id, {
-      accountId: advancedFilter.value.accountId,
-      categoryId: advancedFilter.value.categoryId,
-      type: advancedFilter.value.type as ('income' | 'expense' | undefined),
-      startDate: advancedFilter.value.startDate,
-      endDate: advancedFilter.value.endDate,
-      minAmount: advancedFilter.value.minAmount,
-      maxAmount: advancedFilter.value.maxAmount,
-      search: searchQuery.value,
-      limit: LIMIT,
-      offset: offset.value
-    })
+    const userId = activeUser.value.id
+    const filterType = advancedFilter.value.type
+    const query = searchQuery.value.trim().toLowerCase()
 
-    if (isReset) {
-      transactions.value = newItems
+    let items: FeedItem[] = []
+
+    if (filterType === 'transfer') {
+      // 1. Only transfers
+      const transfers = await getTransfers(userId, {
+        accountId: advancedFilter.value.accountId
+      })
+
+      const filtered = transfers.filter((t) => {
+        if (query) {
+          const matchDesc = t.description?.toLowerCase().includes(query)
+          const matchRecipient = t.recipient_name?.toLowerCase().includes(query)
+          const fromName = accounts.value.find((a) => a.id === t.from_account_id)?.name.toLowerCase()
+          const toName = t.to_account_id ? accounts.value.find((a) => a.id === t.to_account_id)?.name.toLowerCase() : ''
+          if (!matchDesc && !matchRecipient && !fromName?.includes(query) && !toName?.includes(query)) {
+            return false
+          }
+        }
+        if (advancedFilter.value.startDate && t.transfer_date < advancedFilter.value.startDate) return false
+        if (advancedFilter.value.endDate && t.transfer_date > advancedFilter.value.endDate) return false
+        if (advancedFilter.value.minAmount !== undefined && t.amount < advancedFilter.value.minAmount) return false
+        if (advancedFilter.value.maxAmount !== undefined && t.amount > advancedFilter.value.maxAmount) return false
+        if (advancedFilter.value.categoryId && t.category_id !== advancedFilter.value.categoryId) return false
+        return true
+      })
+
+      items = filtered.map((t) => ({
+        id: `tr-${t.id}`,
+        kind: 'transfer',
+        date: t.transfer_date,
+        transfer: t
+      }))
+    } else if (filterType === 'income' || filterType === 'expense') {
+      // 2. Only income or expense
+      const txs = await getTransactions(userId, {
+        accountId: advancedFilter.value.accountId,
+        categoryId: advancedFilter.value.categoryId,
+        type: filterType,
+        startDate: advancedFilter.value.startDate,
+        endDate: advancedFilter.value.endDate,
+        minAmount: advancedFilter.value.minAmount,
+        maxAmount: advancedFilter.value.maxAmount,
+        search: searchQuery.value
+      })
+
+      items = txs.map((tx) => ({
+        id: `tx-${tx.id}`,
+        kind: 'transaction',
+        date: tx.transaction_date,
+        transaction: tx
+      }))
     } else {
-      transactions.value = [...transactions.value, ...newItems]
+      // 3. All (Unified: Income + Expense + Transfers)
+      const [txs, transfers] = await Promise.all([
+        getTransactions(userId, {
+          accountId: advancedFilter.value.accountId,
+          categoryId: advancedFilter.value.categoryId,
+          startDate: advancedFilter.value.startDate,
+          endDate: advancedFilter.value.endDate,
+          minAmount: advancedFilter.value.minAmount,
+          maxAmount: advancedFilter.value.maxAmount,
+          search: searchQuery.value
+        }),
+        getTransfers(userId, {
+          accountId: advancedFilter.value.accountId
+        })
+      ])
+
+      // Gather linked transaction IDs so we don't display raw duplicates
+      const linkedTxIds = new Set<number>()
+      transfers.forEach((t) => {
+        if (t.fee_transaction_id) linkedTxIds.add(t.fee_transaction_id)
+        if (t.expense_transaction_id) linkedTxIds.add(t.expense_transaction_id)
+      })
+
+      const filteredTransfers = transfers.filter((t) => {
+        if (query) {
+          const matchDesc = t.description?.toLowerCase().includes(query)
+          const matchRecipient = t.recipient_name?.toLowerCase().includes(query)
+          const fromName = accounts.value.find((a) => a.id === t.from_account_id)?.name.toLowerCase()
+          const toName = t.to_account_id ? accounts.value.find((a) => a.id === t.to_account_id)?.name.toLowerCase() : ''
+          if (!matchDesc && !matchRecipient && !fromName?.includes(query) && !toName?.includes(query)) {
+            return false
+          }
+        }
+        if (advancedFilter.value.startDate && t.transfer_date < advancedFilter.value.startDate) return false
+        if (advancedFilter.value.endDate && t.transfer_date > advancedFilter.value.endDate) return false
+        if (advancedFilter.value.minAmount !== undefined && t.amount < advancedFilter.value.minAmount) return false
+        if (advancedFilter.value.maxAmount !== undefined && t.amount > advancedFilter.value.maxAmount) return false
+        if (advancedFilter.value.categoryId && t.category_id !== advancedFilter.value.categoryId) return false
+        return true
+      })
+
+      const transferFeedItems: FeedItem[] = filteredTransfers.map((t) => ({
+        id: `tr-${t.id}`,
+        kind: 'transfer',
+        date: t.transfer_date,
+        transfer: t
+      }))
+
+      const txFeedItems: FeedItem[] = txs
+        .filter((tx) => !tx.id || !linkedTxIds.has(tx.id))
+        .map((tx) => ({
+          id: `tx-${tx.id}`,
+          kind: 'transaction',
+          date: tx.transaction_date,
+          transaction: tx
+        }))
+
+      items = [...transferFeedItems, ...txFeedItems]
+      items.sort((a, b) => b.date - a.date)
     }
 
-    if (newItems.length < LIMIT) {
-      hasMore.value = false
+    if (isReset) {
+      allFeedItems.value = items
+      feedItems.value = items.slice(0, LIMIT)
+      offset.value = LIMIT
+      hasMore.value = items.length > LIMIT
     } else {
+      const nextChunk = allFeedItems.value.slice(offset.value, offset.value + LIMIT)
+      feedItems.value = [...feedItems.value, ...nextChunk]
       offset.value += LIMIT
+      hasMore.value = offset.value < allFeedItems.value.length
     }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal memuat transaksi'
@@ -210,22 +326,33 @@ const handleLoadMore = () => {
   }
 }
 
-const handleSelectTx = (tx: TransactionInterface) => {
-  selectedTx.value = tx
-  showDetailModal.value = true
-}
-
-const handleEditTx = (tx: TransactionInterface) => {
-  if (tx.id) {
-    router.push(`/transactions/${tx.id}`)
+// Feed item interaction handlers
+const handleSelectFeedItem = (item: FeedItem) => {
+  if (item.kind === 'transfer' && item.transfer) {
+    selectedTransfer.value = item.transfer
+    showTransferDetail.value = true
+  } else if (item.kind === 'transaction' && item.transaction) {
+    selectedTx.value = item.transaction
+    showDetailModal.value = true
   }
 }
 
-const deleteLoading = ref(false)
+const handleEditFeedItem = (item: FeedItem) => {
+  if (item.kind === 'transfer' && item.transfer?.id) {
+    router.push(`/transaction/transfer?id=${item.transfer.id}`)
+  } else if (item.kind === 'transaction' && item.transaction?.id) {
+    router.push(`/transactions/${item.transaction.id}`)
+  }
+}
 
-const handleConfirmDelete = (tx: TransactionInterface) => {
-  txToDelete.value = tx
-  showDeleteDialog.value = true
+const handleDeleteFeedItem = (item: FeedItem) => {
+  if (item.kind === 'transfer' && item.transfer) {
+    transferToDelete.value = item.transfer
+    showDeleteTransferDialog.value = true
+  } else if (item.kind === 'transaction' && item.transaction) {
+    txToDelete.value = item.transaction
+    showDeleteDialog.value = true
+  }
 }
 
 const executeDelete = async () => {
@@ -246,16 +373,34 @@ const executeDelete = async () => {
   }
 }
 
+const executeDeleteTransfer = async () => {
+  if (!transferToDelete.value?.id) return
+
+  deleteTransferLoading.value = true
+  try {
+    await deleteTransfer(transferToDelete.value.id)
+    showToast('Transfer berhasil dihapus dan saldo telah dikembalikan', 'success')
+    showDeleteTransferDialog.value = false
+    transferToDelete.value = null
+    await fetchTransactionsList(true)
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Gagal menghapus transfer'
+    showToast(msg, 'error')
+  } finally {
+    deleteTransferLoading.value = false
+  }
+}
+
 const navigateToCreate = () => {
   router.push('/transactions/create')
 }
 
-const getCategoryObj = (catId?: number) => {
+const getCategoryObj = (catId?: number | null) => {
   if (!catId) return null
   return categories.value.find((c) => c.id === catId) || null
 }
 
-const getAccountObj = (accId?: number) => {
+const getAccountObj = (accId?: number | null) => {
   if (!accId) return null
   return accounts.value.find((a) => a.id === accId) || null
 }
@@ -284,7 +429,7 @@ const getAccountObj = (accId?: number) => {
         <BaseSearch
           id="transactions-search"
           v-model="searchQuery"
-          placeholder="Cari transaksi..."
+          placeholder="Cari transaksi atau transfer..."
           :loading="isSearching"
           @clear="handleClearSearch"
         />
@@ -334,7 +479,7 @@ const getAccountObj = (accId?: number) => {
       <span class="text-[11px] font-semibold text-slate-400 mr-1">Filter aktif:</span>
 
       <span v-if="advancedFilter.type" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-medium">
-        {{ advancedFilter.type === 'income' ? 'Pemasukan' : 'Pengeluaran' }}
+        {{ advancedFilter.type === 'income' ? 'Pemasukan' : advancedFilter.type === 'expense' ? 'Pengeluaran' : 'Transfer' }}
         <button type="button" @click="advancedFilter.type = undefined"><i class="fa-solid fa-xmark text-[9px]"></i></button>
       </span>
 
@@ -375,30 +520,41 @@ const getAccountObj = (accId?: number) => {
     <!-- Transaction List with Infinite Scroll and Search Highlight -->
     <TransactionList
       v-else
-      :transactions="transactions"
+      :items="feedItems"
       :categories="categories"
       :accounts="accounts"
       :has-more="hasMore"
       :loading-more="loadingMore"
       :search-query="searchQuery"
-      @click="handleSelectTx"
-      @edit="handleEditTx"
-      @delete="handleConfirmDelete"
+      @click="handleSelectFeedItem"
+      @edit="handleEditFeedItem"
+      @delete="handleDeleteFeedItem"
       @create="navigateToCreate"
       @load-more="handleLoadMore"
     />
 
-    <!-- Detail Dialog -->
+    <!-- Transaction Detail Dialog -->
     <TransactionDetail
       v-model:show="showDetailModal"
       :transaction="selectedTx"
       :category="getCategoryObj(selectedTx?.category_id)"
       :account="getAccountObj(selectedTx?.account_id)"
-      @edit="handleEditTx"
-      @delete="handleConfirmDelete"
+      @edit="handleEditFeedItem({ id: `tx-${selectedTx?.id}`, kind: 'transaction', date: selectedTx?.transaction_date || 0, transaction: selectedTx! })"
+      @delete="handleDeleteFeedItem({ id: `tx-${selectedTx?.id}`, kind: 'transaction', date: selectedTx?.transaction_date || 0, transaction: selectedTx! })"
     />
 
-    <!-- Delete Confirmation Dialog -->
+    <!-- Transfer Detail Dialog -->
+    <TransferDetail
+      v-model:show="showTransferDetail"
+      :transfer="selectedTransfer"
+      :from-account="getAccountObj(selectedTransfer?.from_account_id)"
+      :to-account="getAccountObj(selectedTransfer?.to_account_id)"
+      :category="getCategoryObj(selectedTransfer?.category_id)"
+      @edit="router.push(`/transaction/transfer?id=${selectedTransfer?.id}`)"
+      @delete="transferToDelete = selectedTransfer; showTransferDetail = false; showDeleteTransferDialog = true"
+    />
+
+    <!-- Transaction Delete Confirmation Dialog -->
     <BaseDialog
       v-model:show="showDeleteDialog"
       title="Hapus Transaksi?"
@@ -408,6 +564,18 @@ const getAccountObj = (accId?: number) => {
       cancel-text="Batal"
       :loading="deleteLoading"
       @confirm="executeDelete"
+    />
+
+    <!-- Transfer Delete Confirmation Dialog -->
+    <BaseDialog
+      v-model:show="showDeleteTransferDialog"
+      title="Hapus Transfer?"
+      description="Penghapusan transfer ini akan mengembalikan saldo seluruh akun yang terlibat secara otomatis. Apakah Anda yakin?"
+      type="danger"
+      confirm-text="Hapus & Kembalikan Saldo"
+      cancel-text="Batal"
+      :loading="deleteTransferLoading"
+      @confirm="executeDeleteTransfer"
     />
 
     <!-- Advanced Filter Panel BottomSheet -->

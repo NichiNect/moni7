@@ -8,6 +8,7 @@ defineProps<{
 }>()
 
 defineEmits<{
+  (e: 'transfer', account: AccountInterface): void
   (e: 'edit', account: AccountInterface): void
   (e: 'delete', account: AccountInterface): void
   (e: 'create'): void
@@ -28,6 +29,7 @@ defineEmits<{
         v-for="account in accounts"
         :key="account.id"
         :account="account"
+        @transfer="$emit('transfer', account)"
         @edit="$emit('edit', account)"
         @delete="$emit('delete', account)"
       />

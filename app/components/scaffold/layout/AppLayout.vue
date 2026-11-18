@@ -43,47 +43,59 @@ const navigateTo = (path: string) => {
       <div class="flex flex-col gap-4 text-center">
         <h3 class="text-lg font-bold text-slate-800 mb-2">Catat Transaksi</h3>
         
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-4 gap-2">
           <!-- Income Button -->
           <button
             type="button"
-            class="flex flex-col items-center justify-center p-4 bg-emerald-50 hover:bg-emerald-100/80 rounded-2xl border border-emerald-100 transition-all duration-300 active:scale-95 group"
+            class="flex flex-col items-center justify-center p-2.5 bg-emerald-50 hover:bg-emerald-100/80 rounded-2xl border border-emerald-100 transition-all duration-300 active:scale-95 group cursor-pointer"
             @click="navigateTo('/transaction/income')"
           >
-            <div class="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center text-lg mb-2 shadow-md shadow-emerald-200 group-hover:scale-110 transition-transform">
+            <div class="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center text-base mb-1.5 shadow-md shadow-emerald-200 group-hover:scale-110 transition-transform">
               <i class="fa-solid fa-arrow-down"></i>
             </div>
-            <span class="text-xs font-semibold text-emerald-800">Pemasukan</span>
+            <span class="text-[11px] font-bold text-emerald-800 truncate">Pemasukan</span>
           </button>
 
           <!-- Expense Button -->
           <button
             type="button"
-            class="flex flex-col items-center justify-center p-4 bg-orange-50 hover:bg-orange-100/80 rounded-2xl border border-orange-100 transition-all duration-300 active:scale-95 group"
+            class="flex flex-col items-center justify-center p-2.5 bg-orange-50 hover:bg-orange-100/80 rounded-2xl border border-orange-100 transition-all duration-300 active:scale-95 group cursor-pointer"
             @click="navigateTo('/transaction/expense')"
           >
-            <div class="w-12 h-12 rounded-full bg-orange-500 text-white flex items-center justify-center text-lg mb-2 shadow-md shadow-orange-200 group-hover:scale-110 transition-transform">
+            <div class="w-11 h-11 rounded-full bg-orange-500 text-white flex items-center justify-center text-base mb-1.5 shadow-md shadow-orange-200 group-hover:scale-110 transition-transform">
               <i class="fa-solid fa-arrow-up"></i>
             </div>
-            <span class="text-xs font-semibold text-orange-800">Pengeluaran</span>
+            <span class="text-[11px] font-bold text-orange-800 truncate">Pengeluaran</span>
+          </button>
+
+          <!-- Transfer Button -->
+          <button
+            type="button"
+            class="flex flex-col items-center justify-center p-2.5 bg-indigo-50 hover:bg-indigo-100/80 rounded-2xl border border-indigo-100 transition-all duration-300 active:scale-95 group cursor-pointer"
+            @click="navigateTo('/transaction/transfer')"
+          >
+            <div class="w-11 h-11 rounded-full bg-indigo-500 text-white flex items-center justify-center text-base mb-1.5 shadow-md shadow-indigo-200 group-hover:scale-110 transition-transform">
+              <i class="fa-solid fa-arrow-right-arrow-left"></i>
+            </div>
+            <span class="text-[11px] font-bold text-indigo-800 truncate">Transfer</span>
           </button>
 
           <!-- Debt / Loan Button -->
           <button
             type="button"
-            class="flex flex-col items-center justify-center p-4 bg-cyan-50 hover:bg-cyan-100/80 rounded-2xl border border-cyan-100 transition-all duration-300 active:scale-95 group"
+            class="flex flex-col items-center justify-center p-2.5 bg-cyan-50 hover:bg-cyan-100/80 rounded-2xl border border-cyan-100 transition-all duration-300 active:scale-95 group cursor-pointer"
             @click="navigateTo('/loans/create')"
           >
-            <div class="w-12 h-12 rounded-full bg-cyan-500 text-white flex items-center justify-center text-lg mb-2 shadow-md shadow-cyan-200 group-hover:scale-110 transition-transform">
+            <div class="w-11 h-11 rounded-full bg-cyan-500 text-white flex items-center justify-center text-base mb-1.5 shadow-md shadow-cyan-200 group-hover:scale-110 transition-transform">
               <i class="fa-solid fa-handshake"></i>
             </div>
-            <span class="text-xs font-semibold text-cyan-800">Hutang</span>
+            <span class="text-[11px] font-bold text-cyan-800 truncate">Hutang</span>
           </button>
         </div>
 
         <button
           type="button"
-          class="mt-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
+          class="mt-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
           @click="showBottomSheet = false"
         >
           Batal

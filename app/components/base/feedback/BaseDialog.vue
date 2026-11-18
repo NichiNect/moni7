@@ -109,12 +109,15 @@ onUnmounted(() => {
           </h3>
 
           <!-- Dialog Description -->
-          <p v-if="description" class="text-xs text-slate-500 font-medium leading-relaxed mb-6 select-none">
+          <p v-if="description" class="text-xs text-slate-500 font-medium leading-relaxed mb-4 select-none">
             {{ description }}
           </p>
 
+          <!-- Custom Content Slot -->
+          <slot />
+
           <!-- Action buttons layout -->
-          <div class="flex gap-2 w-full">
+          <div class="flex gap-2 w-full mt-4">
             <BaseButton
               variant="secondary"
               size="sm"

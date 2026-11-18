@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import type { ReportData, MonthlyComparisonData } from '@/services/transaction.service'
 import { getReportData, getMonthlyComparison } from '@/services/transaction.service'
+import { getTransferReportSummary, type TransferReportSummary } from '@/services/transfer.service'
 import { getAccounts } from '@/services/account.service'
 import { getCategories } from '@/services/category.service'
 import type { AccountInterface } from '@/models/account.model'
@@ -11,6 +14,7 @@ import { useDataEvents } from '@/composables/useDataEvents'
 import type { ReportPeriod } from '@/components/scaffold/reports/ReportFilter.vue'
 import ReportFilter from '@/components/scaffold/reports/ReportFilter.vue'
 import ReportSummaryCard from '@/components/scaffold/reports/ReportSummaryCard.vue'
+import ReportTransferSummaryCard from '@/components/scaffold/reports/ReportTransferSummaryCard.vue'
 import ReportComparisonCard from '@/components/scaffold/reports/ReportComparisonCard.vue'
 import IncomeExpenseChart from '@/components/scaffold/reports/IncomeExpenseChart.vue'
 import ExpenseCategoryChart from '@/components/scaffold/reports/ExpenseCategoryChart.vue'
@@ -34,6 +38,7 @@ const categories = ref<CategoryInterface[]>([])
 const loading = ref(true)
 const reportData = ref<ReportData | null>(null)
 const monthlyComparison = ref<MonthlyComparisonData | null>(null)
+const transferSummary = ref<TransferReportSummary | null>(null)
 
 // Current date range
 const dateStart = ref(moment().startOf('month').valueOf())
@@ -49,10 +54,12 @@ const periodLabel = computed(() => {
 })
 
 /**
- * Whether the report has any transaction data
+ * Whether the report has any transaction or transfer data
  */
 const hasData = computed(() => {
-  return reportData.value !== null && reportData.value.totalTransactionCount > 0
+  const hasTx = reportData.value !== null && reportData.value.totalTransactionCount > 0
+  const hasTransfers = transferSummary.value !== null && transferSummary.value.totalCount > 0
+  return hasTx || hasTransfers
 })
 
 /**
@@ -64,7 +71,7 @@ async function loadReport() {
   loading.value = true
   try {
     const userId = activeUser.value.id
-    const [data, comparison, accList, catList] = await Promise.all([
+    const [data, comparison, accList, catList, transferSum] = await Promise.all([
       getReportData(
         userId,
         dateStart.value,
@@ -76,13 +83,20 @@ async function loadReport() {
       ),
       getMonthlyComparison(userId),
       getAccounts(userId),
-      getCategories(userId)
+      getCategories(userId),
+      getTransferReportSummary(
+        userId,
+        dateStart.value,
+        dateEnd.value,
+        selectedAccountId.value
+      )
     ])
 
     reportData.value = data
     monthlyComparison.value = comparison
     accounts.value = accList
     categories.value = catList
+    transferSummary.value = transferSum
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Gagal memuat laporan'
     showToast(msg, 'error')
@@ -161,9 +175,10 @@ watch([selectedAccountId, selectedCategoryId], () => {
     </template>
 
     <!-- Report Content -->
-    <template v-else-if="reportData">
+    <template v-else>
       <!-- 1. Summary Card -->
       <ReportSummaryCard
+        v-if="reportData"
         :total-income="reportData.totalIncome"
         :total-expense="reportData.totalExpense"
         :net-balance="reportData.netBalance"
@@ -171,31 +186,41 @@ watch([selectedAccountId, selectedCategoryId], () => {
         :period-label="periodLabel"
       />
 
-      <!-- 2. Income vs Expense Doughnut Chart -->
+      <!-- 2. Transfer & Mutation Summary Card -->
+      <ReportTransferSummaryCard
+        v-if="transferSummary && transferSummary.totalCount > 0"
+        :summary="transferSummary"
+      />
+
+      <!-- 3. Income vs Expense Doughnut Chart -->
       <IncomeExpenseChart
+        v-if="reportData && reportData.totalTransactionCount > 0"
         :total-income="reportData.totalIncome"
         :total-expense="reportData.totalExpense"
       />
 
-      <!-- 3. Cash Flow Trend Line Chart -->
+      <!-- 4. Cash Flow Trend Line Chart -->
       <CashFlowChart
+        v-if="reportData && reportData.totalTransactionCount > 0"
         :cash-flow-data="reportData.cashFlowTrend"
       />
 
-      <!-- 4. Expense by Category Chart -->
+      <!-- 5. Expense by Category Chart -->
       <ExpenseCategoryChart
+        v-if="reportData && reportData.totalTransactionCount > 0"
         :categories="reportData.expenseByCategory"
         :total-expense="reportData.totalExpense"
       />
 
-      <!-- 5. Monthly Comparison Card -->
+      <!-- 6. Monthly Comparison Card -->
       <ReportComparisonCard
         v-if="monthlyComparison"
         :comparison="monthlyComparison"
       />
 
-      <!-- 6. Top Spending Categories -->
+      <!-- 7. Top Spending Categories -->
       <TopCategoryList
+        v-if="reportData && reportData.totalTransactionCount > 0"
         :categories="reportData.expenseByCategory"
         title="Top Pengeluaran Kategori"
       />

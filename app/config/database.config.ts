@@ -1,11 +1,12 @@
 export const DB_NAME = 'moni7_db'
-export const DB_VERSION = 3
+export const DB_VERSION = 4
 
 export const STORES = {
   USERS: 'users',
   ACCOUNTS: 'accounts',
   CATEGORIES: 'categories',
   TRANSACTIONS: 'transactions',
+  TRANSFERS: 'transfers',
   GOALS: 'goals',
   LOANS: 'loans',
   LOAN_PAYMENTS: 'loan_payments',

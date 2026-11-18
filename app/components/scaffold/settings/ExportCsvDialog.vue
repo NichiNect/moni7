@@ -4,7 +4,7 @@ import BaseBottomSheet from '@/components/base/navigation/BaseBottomSheet.vue'
 import BaseButton from '@/components/base/button/BaseButton.vue'
 import type { ExportPeriod } from '@/services/csv.service'
 
-export type ExportModuleKey = 'transactions' | 'accounts' | 'categories' | 'goals' | 'loans'
+export type ExportModuleKey = 'transactions' | 'transfers' | 'accounts' | 'categories' | 'goals' | 'loans'
 
 interface Props {
   show: boolean
@@ -31,6 +31,7 @@ const emit = defineEmits<{
 // Default: all modules checked for convenience
 const selectedModules = ref<ExportModuleKey[]>([
   'transactions',
+  'transfers',
   'categories',
   'accounts',
   'goals',
@@ -68,6 +69,13 @@ const modules: {
     desc: 'Berdasarkan filter periode yang dipilih',
     icon: 'fa-receipt',
     color: 'text-brand-500 bg-brand-50'
+  },
+  {
+    key: 'transfers',
+    label: 'Riwayat Transfer',
+    desc: 'Mutasi antar dompet & transfer pihak ketiga',
+    icon: 'fa-arrow-right-arrow-left',
+    color: 'text-blue-500 bg-blue-50'
   },
   {
     key: 'categories',

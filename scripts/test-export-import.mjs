@@ -507,6 +507,31 @@ test('Export format integrity for all 5 Moni7 modules (Categories, Accounts, Goa
   const loanRows = [loanHeader, ...loans.map((l) => [escapeCsvField(l.id), escapeCsvField(l.person_name), escapeCsvField('Hutang'), escapeCsvField(l.total_amount), escapeCsvField(l.remaining_amount), escapeCsvField('Belum Lunas')])]
   const loanCsv = loanRows.map((r) => r.join(',')).join('\n')
   assert.ok(loanCsv.includes('1,Budi Santoso,Hutang,2000000,1000000,Belum Lunas'))
+
+  // 5. Transfers Export
+  const transfers = [
+    { id: 1, transfer_date: '2026-10-01 10:00:00', transfer_type: 'internal', from_account: 'BCA', to_account: 'GoPay', recipient: '-', category: '-', amount: 250000, fee: 0, description: 'Top up' },
+    { id: 2, transfer_date: '2026-10-02 14:00:00', transfer_type: 'external', from_account: 'BCA', to_account: '-', recipient: 'Ahmad', category: 'Makan', amount: 50000, fee: 2500, description: 'Makan bareng' }
+  ]
+  const transferHeader = ['ID', 'Tanggal', 'Tipe Transfer', 'Dompet Asal', 'Dompet Tujuan', 'Penerima', 'Kategori', 'Jumlah', 'Biaya Admin', 'Catatan']
+  const transferRows = [
+    transferHeader,
+    ...transfers.map((t) => [
+      escapeCsvField(t.id),
+      escapeCsvField(t.transfer_date),
+      escapeCsvField(t.transfer_type === 'internal' ? 'Antar Dompet' : 'Ke Orang Lain'),
+      escapeCsvField(t.from_account),
+      escapeCsvField(t.to_account),
+      escapeCsvField(t.recipient),
+      escapeCsvField(t.category),
+      escapeCsvField(t.amount),
+      escapeCsvField(t.fee),
+      escapeCsvField(t.description)
+    ])
+  ]
+  const transferCsv = transferRows.map((r) => r.join(',')).join('\n')
+  assert.ok(transferCsv.includes('1,2026-10-01 10:00:00,Antar Dompet,BCA,GoPay,-,-,250000,0,Top up'))
+  assert.ok(transferCsv.includes('2,2026-10-02 14:00:00,Ke Orang Lain,BCA,-,Ahmad,Makan,50000,2500,Makan bareng'))
 })
 
 // ----------------------------------------------------------------------------

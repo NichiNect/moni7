@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AccountInterface } from '@/models/account.model'
 import { searchAccounts, deleteAccount, getTotalBalance } from '@/services/account.service'
+import { formatCurrency } from '@/helpers/currency.helper'
 import { useActiveUser } from '@/composables/useActiveUser'
 import { useToast } from '@/composables/useToast'
 import BaseInput from '@/components/base/input/BaseInput.vue'
@@ -49,6 +50,12 @@ watch(searchQuery, () => {
     loadAccounts()
   }, 300)
 })
+
+const handleTransferAccount = (account: AccountInterface) => {
+  if (account.id) {
+    router.push(`/transaction/transfer?from=${account.id}`)
+  }
+}
 
 const handleEditAccount = (account: AccountInterface) => {
   if (account.id) {
@@ -122,20 +129,40 @@ const navigateToCreate = () => {
     <AccountList
       v-else
       :accounts="accounts"
+      @transfer="handleTransferAccount"
       @edit="handleEditAccount"
       @delete="handleConfirmDelete"
       @create="navigateToCreate"
     />
 
-    <!-- Delete Confirmation Dialog -->
+    <!-- Delete Confirmation Dialog with Warning Callout -->
     <BaseDialog
       v-model:show="showDeleteDialog"
-      title="Hapus Akun?"
-      :description="`Apakah Anda yakin ingin menghapus akun '${accountToDelete?.name}'? Tindakan ini tidak dapat dibatalkan.`"
+      title="Hapus Dompet / Akun?"
       type="danger"
-      confirm-text="Hapus"
+      confirm-text="Tetap Hapus"
       cancel-text="Batal"
       @confirm="executeDelete"
-    />
+    >
+      <div class="flex flex-col gap-3 text-left w-full my-1">
+        <p class="text-xs text-slate-600 font-medium leading-relaxed text-center">
+          Apakah Anda yakin ingin menghapus dompet <strong class="text-slate-800 font-bold">"{{ accountToDelete?.name }}"</strong>?
+        </p>
+
+        <!-- Warning Callout Box -->
+        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] leading-relaxed flex flex-col gap-1.5">
+          <div class="flex items-center gap-1.5 font-bold text-amber-900">
+            <i class="fa-solid fa-triangle-exclamation text-xs text-amber-600 shrink-0"></i>
+            <span>Peringatan Penting:</span>
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-slate-700">
+            <li>Riwayat transaksi dan mutasi transfer yang pernah menggunakan dompet ini akan kehilangan referensi nama dompet asalnya.</li>
+            <li v-if="accountToDelete && accountToDelete.balance > 0" class="font-bold text-rose-600">
+              Masih terdapat saldo {{ formatCurrency(accountToDelete.balance) }} di dompet ini yang belum dipindahkan.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </BaseDialog>
   </div>
 </template>

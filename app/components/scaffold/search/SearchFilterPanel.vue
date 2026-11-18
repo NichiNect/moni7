@@ -48,7 +48,8 @@ const props = withDefaults(
     typeOptions: () => [
       { label: 'Semua', value: '' },
       { label: 'Pemasukan', value: 'income' },
-      { label: 'Pengeluaran', value: 'expense' }
+      { label: 'Pengeluaran', value: 'expense' },
+      { label: 'Transfer', value: 'transfer' }
     ],
     title: 'Filter Lanjutan'
   }
