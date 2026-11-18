@@ -41,7 +41,12 @@ const emit = defineEmits<{
   (e: 'cancel'): void
 }>()
 
-const transferType = ref<TransferType>(props.initialData.transfer_type || 'internal')
+const hasMultipleAccounts = computed(() => props.accounts.length >= 2)
+
+// Auto-default to 'external' if user has fewer than 2 accounts
+const transferType = ref<TransferType>(
+  props.initialData.transfer_type || (hasMultipleAccounts.value ? 'internal' : 'external')
+)
 const fromAccountId = ref<number>(
   props.initialData.from_account_id || (props.accounts[0]?.id ?? 0)
 )
@@ -61,6 +66,13 @@ const description = ref<string>(props.initialData.description || '')
 const showCategorySheet = ref(false)
 const errors = ref<Record<string, string>>({})
 
+// Watch accounts count to adjust transferType if needed
+watch(() => props.accounts.length, (count) => {
+  if (count < 2 && transferType.value === 'internal' && !props.isEdit) {
+    transferType.value = 'external'
+  }
+})
+
 // Watch fromAccountId to ensure toAccountId does not collide for internal transfer
 watch(fromAccountId, (newFrom) => {
   if (transferType.value === 'internal' && toAccountId.value === newFrom) {
@@ -78,7 +90,7 @@ const setQuickFee = (fee: number) => {
 
 // Swap accounts
 const swapAccounts = () => {
-  if (transferType.value !== 'internal') return
+  if (transferType.value !== 'internal' || !hasMultipleAccounts.value) return
   const temp = fromAccountId.value
   fromAccountId.value = toAccountId.value
   toAccountId.value = temp
@@ -150,6 +162,10 @@ const toAccountBalanceAfter = computed(() => {
   return toAccount.value.balance + (amount.value || 0)
 })
 
+const isInternalDisabled = computed(() => {
+  return transferType.value === 'internal' && !hasMultipleAccounts.value
+})
+
 const handleSubmit = () => {
   const newErrors: Record<string, string> = {}
 
@@ -166,7 +182,9 @@ const handleSubmit = () => {
   }
 
   if (transferType.value === 'internal') {
-    if (!toAccountId.value) {
+    if (!hasMultipleAccounts.value) {
+      newErrors.to_account_id = 'Anda memerlukan minimal 2 dompet untuk transfer antar dompet'
+    } else if (!toAccountId.value) {
       newErrors.to_account_id = 'Pilih sumber dana tujuan'
     } else if (fromAccountId.value === toAccountId.value) {
       newErrors.to_account_id = 'Sumber dana tujuan tidak boleh sama dengan asal'
@@ -208,12 +226,19 @@ const handleSubmit = () => {
       <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl">
         <button
           type="button"
-          class="py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+          class="relative py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           :class="transferType === 'internal' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
           @click="transferType = 'internal'"
         >
           <i class="fa-solid fa-arrows-rotate text-xs"></i>
-          Antar Dompet Sendiri
+          <span>Antar Dompet</span>
+          <span
+            v-if="!hasMultipleAccounts"
+            class="text-[9px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold"
+            title="Baru ada 1 dompet"
+          >
+            1 Akun
+          </span>
         </button>
         <button
           type="button"
@@ -222,7 +247,37 @@ const handleSubmit = () => {
           @click="transferType = 'external'"
         >
           <i class="fa-solid fa-paper-plane text-xs"></i>
-          Ke Orang Lain
+          <span>Ke Orang Lain</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Informative Notice when internal transfer is clicked but user only has 1 account -->
+    <div
+      v-if="transferType === 'internal' && !hasMultipleAccounts"
+      class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-indigo-900 text-xs flex flex-col gap-2.5 shadow-soft-xs"
+    >
+      <div class="flex items-center gap-2 font-bold text-indigo-950">
+        <i class="fa-solid fa-circle-info text-sm text-indigo-600 shrink-0"></i>
+        <span>Memerlukan Minimal 2 Dompet</span>
+      </div>
+      <p class="leading-relaxed text-slate-600">
+        Anda saat ini baru memiliki dompet <strong>"{{ fromAccount?.name || 'Dompet Utama' }}"</strong>. Untuk memindahkan saldo antar dompet, Anda memerlukan minimal 2 dompet terdaftar.
+      </p>
+      <div class="flex items-center gap-2 pt-1 flex-wrap">
+        <NuxtLink
+          to="/profile/settings/accounts/create"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-soft-xs transition-all active:scale-95"
+        >
+          <i class="fa-solid fa-plus text-[10px]"></i>
+          Tambah Dompet Baru
+        </NuxtLink>
+        <button
+          type="button"
+          class="px-3.5 py-2 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs transition-colors cursor-pointer"
+          @click="transferType = 'external'"
+        >
+          Pindah Ke Transfer Orang Lain
         </button>
       </div>
     </div>
@@ -238,32 +293,34 @@ const handleSubmit = () => {
       required
     />
 
-    <!-- Swap / Direction Indicator for Internal Transfer -->
-    <div v-if="transferType === 'internal'" class="flex justify-center -my-2 relative z-10">
-      <button
-        type="button"
-        class="w-9 h-9 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200/80 flex items-center justify-center shadow-xs transition-all active:scale-90"
-        title="Tukar Dompet Asal dan Tujuan"
-        @click="swapAccounts"
-      >
-        <i class="fa-solid fa-arrow-down-up-across-line text-xs"></i>
-      </button>
-    </div>
+    <!-- Internal Transfer: Destination & Swap (only if has multiple accounts) -->
+    <template v-if="transferType === 'internal' && hasMultipleAccounts">
+      <!-- Swap / Direction Indicator for Internal Transfer -->
+      <div class="flex justify-center -my-2 relative z-10">
+        <button
+          type="button"
+          class="w-9 h-9 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200/80 flex items-center justify-center shadow-xs transition-all active:scale-90"
+          title="Tukar Dompet Asal dan Tujuan"
+          @click="swapAccounts"
+        >
+          <i class="fa-solid fa-arrow-down-up-across-line text-xs"></i>
+        </button>
+      </div>
 
-    <!-- Destination Account Selection (Internal) with BaseIconSelect -->
-    <BaseIconSelect
-      v-if="transferType === 'internal'"
-      id="transfer-to-account"
-      v-model="toAccountId"
-      label="Ke Dompet (Tujuan)"
-      placeholder="Pilih Dompet Tujuan"
-      :options="toAccountOptions"
-      :error="errors.to_account_id"
-      required
-    />
+      <!-- Destination Account Selection (Internal) with BaseIconSelect -->
+      <BaseIconSelect
+        id="transfer-to-account"
+        v-model="toAccountId"
+        label="Ke Dompet (Tujuan)"
+        placeholder="Pilih Dompet Tujuan"
+        :options="toAccountOptions"
+        :error="errors.to_account_id"
+        required
+      />
+    </template>
 
     <!-- External Transfer: Recipient Name & Category -->
-    <template v-else>
+    <template v-else-if="transferType === 'external'">
       <!-- Recipient Name -->
       <BaseInput
         id="transfer-recipient"
@@ -409,7 +466,7 @@ const handleSubmit = () => {
 
       <div class="text-[11px] text-slate-400 mt-1 flex flex-col gap-1">
         <span>• Saldo {{ fromAccount?.name }}: {{ formatRupiah(fromAccount?.balance || 0) }} &rarr; <strong>{{ formatRupiah(fromAccountBalanceAfter) }}</strong></span>
-        <span v-if="transferType === 'internal' && toAccount">• Saldo {{ toAccount?.name }}: {{ formatRupiah(toAccount?.balance || 0) }} &rarr; <strong class="text-emerald-600">{{ formatRupiah(toAccountBalanceAfter) }}</strong></span>
+        <span v-if="transferType === 'internal' && toAccount && hasMultipleAccounts">• Saldo {{ toAccount?.name }}: {{ formatRupiah(toAccount?.balance || 0) }} &rarr; <strong class="text-emerald-600">{{ formatRupiah(toAccountBalanceAfter) }}</strong></span>
       </div>
     </div>
 
@@ -429,8 +486,9 @@ const handleSubmit = () => {
         size="md"
         class="flex-1"
         :loading="loading"
+        :disabled="isInternalDisabled"
       >
-        {{ isEdit ? 'Simpan Perubahan Transfer' : 'Kirim Transfer' }}
+        {{ isInternalDisabled ? 'Perlu Minimal 2 Dompet' : (isEdit ? 'Simpan Perubahan Transfer' : 'Kirim Transfer') }}
       </BaseButton>
     </div>
   </form>
