@@ -490,21 +490,21 @@ test('Export format integrity for all 5 Moni7 modules (Categories, Accounts, Goa
   // 2. Accounts Export
   const accounts = [{ id: 1, name: 'Bank Mandiri', balance: 5000000, is_default: true }]
   const accHeader = ['ID', 'Nama Dompet', 'Saldo', 'Default', 'Tgl Dibuat']
-  const accRows = [accHeader, [escapeCsvField(1), escapeCsvField('Bank Mandiri'), escapeCsvField(5000000), escapeCsvField('Ya'), escapeCsvField('2026-10-03')]]
+  const accRows = [accHeader, ...accounts.map((a) => [escapeCsvField(a.id), escapeCsvField(a.name), escapeCsvField(a.balance), escapeCsvField(a.is_default ? 'Ya' : 'Tidak'), escapeCsvField('2026-10-03')])]
   const accCsv = accRows.map((r) => r.join(',')).join('\n')
   assert.ok(accCsv.includes('1,Bank Mandiri,5000000,Ya,2026-10-03'))
 
   // 3. Goals Export
   const goals = [{ id: 1, name: 'Beli Laptop', target_amount: 15000000, current_amount: 5000000, deadline: '2026-12-31' }]
   const goalHeader = ['ID', 'Nama Target', 'Target Tabungan', 'Terkumpul', 'Sisa', 'Progress (%)', 'Tenggat Waktu', 'Status']
-  const goalRows = [goalHeader, [escapeCsvField(1), escapeCsvField('Beli Laptop'), escapeCsvField(15000000), escapeCsvField(5000000), escapeCsvField(10000000), escapeCsvField('33.3%'), escapeCsvField('2026-12-31'), escapeCsvField('Berjalan')]]
+  const goalRows = [goalHeader, ...goals.map((g) => [escapeCsvField(g.id), escapeCsvField(g.name), escapeCsvField(g.target_amount), escapeCsvField(g.current_amount), escapeCsvField(10000000), escapeCsvField('33.3%'), escapeCsvField(g.deadline), escapeCsvField('Berjalan')])]
   const goalCsv = goalRows.map((r) => r.join(',')).join('\n')
   assert.ok(goalCsv.includes('1,Beli Laptop,15000000,5000000,10000000,33.3%,2026-12-31,Berjalan'))
 
   // 4. Loans Export
   const loans = [{ id: 1, person_name: 'Budi Santoso', type: 'debt', total_amount: 2000000, remaining_amount: 1000000 }]
   const loanHeader = ['ID', 'Nama Pihak', 'Tipe', 'Total Hutang/Piutang', 'Sisa', 'Status']
-  const loanRows = [loanHeader, [escapeCsvField(1), escapeCsvField('Budi Santoso'), escapeCsvField('Hutang'), escapeCsvField(2000000), escapeCsvField(1000000), escapeCsvField('Belum Lunas')]]
+  const loanRows = [loanHeader, ...loans.map((l) => [escapeCsvField(l.id), escapeCsvField(l.person_name), escapeCsvField('Hutang'), escapeCsvField(l.total_amount), escapeCsvField(l.remaining_amount), escapeCsvField('Belum Lunas')])]
   const loanCsv = loanRows.map((r) => r.join(',')).join('\n')
   assert.ok(loanCsv.includes('1,Budi Santoso,Hutang,2000000,1000000,Belum Lunas'))
 })

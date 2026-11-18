@@ -46,8 +46,8 @@ const expenseCategories = computed(() => {
             v-for="cat in expenseCategories"
             :key="cat.id"
             :category="cat"
-            @edit="$emit('edit', cat)"
-            @delete="$emit('delete', cat)"
+            @edit="$emit('edit', $event)"
+            @delete="$emit('delete', $event)"
             @create-sub="$emit('create-sub', $event)"
           />
         </div>
@@ -65,8 +65,8 @@ const expenseCategories = computed(() => {
             v-for="cat in incomeCategories"
             :key="cat.id"
             :category="cat"
-            @edit="$emit('edit', cat)"
-            @delete="$emit('delete', cat)"
+            @edit="$emit('edit', $event)"
+            @delete="$emit('delete', $event)"
             @create-sub="$emit('create-sub', $event)"
           />
         </div>

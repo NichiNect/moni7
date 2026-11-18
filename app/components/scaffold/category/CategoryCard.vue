@@ -126,24 +126,26 @@ const toggleExpand = () => {
       <div
         v-for="sub in category.children"
         :key="sub.id"
-        class="bg-white rounded-xl p-2.5 px-3 border border-slate-100 flex items-center justify-between gap-3 shadow-xs hover:border-slate-200 transition-colors"
+        class="bg-white rounded-xl p-2.5 px-3 border border-slate-100 flex items-center justify-between gap-3 shadow-xs hover:border-slate-200 transition-colors cursor-pointer group/sub"
+        @click="$emit('edit', sub)"
       >
         <div class="flex items-center gap-2.5 min-w-0">
           <i class="fa-solid fa-turn-up fa-rotate-90 text-slate-300 text-xs shrink-0 ml-1"></i>
           <div
-            class="w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 group-hover/sub:scale-105 transition-transform"
             :style="{ backgroundColor: (sub.color || category.color) + '18', color: sub.color || category.color }"
           >
             <i :class="`fa-solid ${sub.icon || category.icon}`"></i>
           </div>
-          <span class="text-xs font-semibold text-slate-700 truncate">{{ sub.name }}</span>
+          <span class="text-xs font-semibold text-slate-700 truncate group-hover/sub:text-brand-600 transition-colors">{{ sub.name }}</span>
         </div>
 
-        <div class="flex items-center gap-1 shrink-0">
+        <div class="flex items-center gap-1 shrink-0" @click.stop>
           <button
             type="button"
             class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-400 hover:text-brand-600 transition-colors"
             title="Edit Sub-Kategori"
+            aria-label="Edit Sub-Kategori"
             @click="$emit('edit', sub)"
           >
             <i class="fa-solid fa-pen text-[10px]"></i>
@@ -152,6 +154,7 @@ const toggleExpand = () => {
             type="button"
             class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors"
             title="Hapus Sub-Kategori"
+            aria-label="Hapus Sub-Kategori"
             @click="$emit('delete', sub)"
           >
             <i class="fa-solid fa-trash-can text-[10px]"></i>

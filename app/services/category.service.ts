@@ -22,11 +22,11 @@ export async function isCategoryNameDuplicate(
 ): Promise<boolean> {
   const categories = await getCategories(userId, type)
   const normalizedName = name.trim().toLowerCase()
-  const targetParentId = parentId ?? null
+  const targetParentId = parentId && Number(parentId) > 0 ? Number(parentId) : null
 
   return categories.some((cat) => {
-    if (cat.id === excludeId) return false
-    const catParentId = cat.parent_id ?? null
+    if (excludeId && cat.id === excludeId) return false
+    const catParentId = cat.parent_id && Number(cat.parent_id) > 0 ? Number(cat.parent_id) : null
     return (
       catParentId === targetParentId &&
       cat.name.trim().toLowerCase() === normalizedName
@@ -49,15 +49,17 @@ export async function validateCategoryData(data: {
     throw new Error('Nama kategori tidak boleh kosong')
   }
 
+  const normalizedParentId = data.parent_id && Number(data.parent_id) > 0 ? Number(data.parent_id) : null
+
   // Validate parent hierarchy if parent_id is specified
-  if (data.parent_id) {
-    if (data.id && data.parent_id === data.id) {
+  if (normalizedParentId) {
+    if (data.id && normalizedParentId === data.id) {
       throw new Error('Kategori tidak boleh menjadi induk untuk dirinya sendiri')
     }
 
-    const parent = await findCategoryById(data.parent_id)
+    const parent = await findCategoryById(normalizedParentId)
     if (!parent) {
-      throw new Error(`Kategori induk dengan ID ${data.parent_id} tidak ditemukan`)
+      throw new Error(`Kategori induk dengan ID ${normalizedParentId} tidak ditemukan`)
     }
 
     if (parent.user_id !== data.user_id) {
@@ -80,11 +82,11 @@ export async function validateCategoryData(data: {
     data.user_id,
     trimmedName,
     data.type,
-    data.parent_id,
+    normalizedParentId,
     data.id
   )
   if (isDuplicate) {
-    const parentLabel = data.parent_id ? 'di dalam kategori induk yang sama' : ''
+    const parentLabel = normalizedParentId ? 'di dalam kategori induk yang sama' : ''
     throw new Error(`Kategori ${data.type === 'income' ? 'Pemasukan' : 'Pengeluaran'} dengan nama "${trimmedName}" sudah ada ${parentLabel}`.trim())
   }
 }
@@ -95,13 +97,18 @@ export async function validateCategoryData(data: {
 export async function createCategory(
   data: Omit<CategoryInterface, 'id' | 'created_at' | 'updated_at'>
 ): Promise<CategoryInterface> {
-  await validateCategoryData(data)
+  const normalizedParentId = data.parent_id && Number(data.parent_id) > 0 ? Number(data.parent_id) : null
+
+  await validateCategoryData({
+    ...data,
+    parent_id: normalizedParentId
+  })
 
   const now = Date.now()
   const categoryData: Omit<CategoryInterface, 'id'> = {
     ...data,
     name: data.name.trim(),
-    parent_id: data.parent_id ?? null,
+    parent_id: normalizedParentId,
     created_at: now,
     updated_at: now
   }
@@ -124,7 +131,10 @@ export async function updateCategory(
 
   const targetName = data.name !== undefined ? data.name.trim() : existing.name
   const targetType = data.type !== undefined ? data.type : existing.type
-  const targetParentId = data.parent_id !== undefined ? data.parent_id : existing.parent_id
+  const targetParentId =
+    data.parent_id !== undefined
+      ? (data.parent_id && Number(data.parent_id) > 0 ? Number(data.parent_id) : null)
+      : (existing.parent_id && Number(existing.parent_id) > 0 ? Number(existing.parent_id) : null)
 
   // Check if changing to a sub-category while having existing children
   if (targetParentId && !existing.parent_id) {
@@ -142,12 +152,26 @@ export async function updateCategory(
     parent_id: targetParentId
   })
 
+  // If type of parent category is changed, also update all its children to keep hierarchy consistent
+  if (existing.type !== targetType) {
+    const children = await getSubcategories(id)
+    for (const child of children) {
+      if (child.id) {
+        await updateInStore<CategoryInterface>(STORES.CATEGORIES, {
+          ...child,
+          type: targetType,
+          updated_at: Date.now()
+        })
+      }
+    }
+  }
+
   const updatedCategory: CategoryInterface = {
     ...existing,
     ...data,
     name: targetName,
     type: targetType,
-    parent_id: targetParentId ?? null,
+    parent_id: targetParentId,
     updated_at: Date.now()
   }
 
@@ -159,7 +183,7 @@ export async function updateCategory(
  * Gets all direct sub-categories belonging to a parent category.
  */
 export async function getSubcategories(parentId: number): Promise<CategoryInterface[]> {
-  const range = IDBKeyRange.only(parentId)
+  const range = IDBKeyRange.only(Number(parentId))
   const categories = await getAllFromStore<CategoryInterface>(STORES.CATEGORIES, 'parent_id', range)
   return categories.sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -183,7 +207,7 @@ export async function getCategoryHierarchy(
 
   const tree: CategoryWithChildren[] = parents.map((parent) => {
     const subcats = children
-      .filter((child) => child.parent_id === parent.id)
+      .filter((child) => Number(child.parent_id) === parent.id)
       .sort((a, b) => a.name.localeCompare(b.name))
 
     return {
@@ -199,7 +223,7 @@ export async function getCategoryHierarchy(
       .filter((id): id is number => typeof id === 'number')
   )
   const orphaned = children.filter(
-    (c) => typeof c.parent_id === 'number' && !parentIds.has(c.parent_id)
+    (c) => c.parent_id && !parentIds.has(Number(c.parent_id))
   )
   for (const orphan of orphaned) {
     tree.push({
